@@ -4,7 +4,7 @@
 // Character Classes, Full Item Catalog & Balanced Crafting Recipes
 // =============================================================================
 
-const VERSION_STRING = "v0.4.0-expanded";
+const VERSION_STRING = "v0.6.0-reignited";
 const SCREEN_WIDTH = 1280;
 const SCREEN_HEIGHT = 720;
 const TILE_SIZE = 32;
@@ -144,6 +144,15 @@ const TIER_NAMES = {
   5: "Core Tech / Cosmic Tier"
 };
 
+const NON_SOLID_TILES = new Set([
+  AIR, LEAVES, TORCH, LAVA, LANTERN, NEON_LAMP,
+  WOOD_TABLE, WOOD_CHAIR, PLASMA_SCONCE, LASER_BARRIER
+]);
+
+function isTileSolid(t) {
+  return !NON_SOLID_TILES.has(t);
+}
+
 // =============================================================================
 // COMPREHENSIVE BLOCK DATABASE (ALL 85 BLOCKS REGISTERED)
 // =============================================================================
@@ -274,11 +283,97 @@ const PLANET_ORDER = [
 // CLASS SPECIFICATIONS
 // =============================================================================
 const CLASSES = {
-  "Warrior": { hp: 150, dmg: 18, speed: 4.4, mine_speed: 1.0, color: "#d23c3c", weapon: "Greatsword" },
-  "Mage": { hp: 95, dmg: 26, speed: 4.1, mine_speed: 1.0, color: "#4682f0", weapon: "Plasma Wand" },
-  "Ranger": { hp: 115, dmg: 16, speed: 5.2, mine_speed: 1.1, color: "#32c35f", weapon: "Recurve Bow" },
-  "Miner": { hp: 130, dmg: 14, speed: 4.3, mine_speed: 1.8, color: "#e6a01e", weapon: "Core Drill" }
+  "Warrior": { hp: 150, dmg: 18, speed: 4.4, mine_speed: 1.0, color: "#d23c3c", weapon: "Stone Sword", perk: "+20% Knockback & +15% Crit DMG" },
+  "Mage": { hp: 95, dmg: 26, speed: 4.1, mine_speed: 1.0, color: "#4682f0", weapon: "Arcane Flame Wand", perk: "+35% Energy Regen & +20% Magic" },
+  "Ranger": { hp: 115, dmg: 16, speed: 5.2, mine_speed: 1.1, color: "#32c35f", weapon: "Wood Shortbow", perk: "+25% Crit Chance & Low Dash Cost" },
+  "Miner": { hp: 130, dmg: 14, speed: 4.3, mine_speed: 1.8, color: "#e6a01e", weapon: "Stone Pickaxe", perk: "1.8x Dig Speed & 18% Bonus Ore" }
 };
+
+// =============================================================================
+// EXPEDITION MISSIONS (GUIDED PROGRESSION MILESTONES)
+// =============================================================================
+const MISSIONS = [
+  {
+    id: "m1_bench",
+    title: "Establish Camp",
+    desc: "Chop timber & craft a Workbench",
+    rewardText: "+60 XP, Torch x8",
+    xp: 60,
+    rewardItem: TORCH,
+    rewardCount: 8,
+    check: (e) => e.player.inv.countItem(WORKBENCH) > 0 || e.isNearStation(WORKBENCH)
+  },
+  {
+    id: "m2_iron",
+    title: "Iron Prospecting",
+    desc: "Mine 3 Iron Ore underground",
+    rewardText: "+80 XP, Coal x6",
+    xp: 80,
+    rewardItem: "Coal",
+    rewardCount: 6,
+    check: (e) => e.player.inv.countItem("Iron Ore") >= 3 || e.player.inv.countItem("Iron Ingot") >= 1
+  },
+  {
+    id: "m3_smelt",
+    title: "Thermal Forge",
+    desc: "Craft a Stone Furnace & smelt Iron Ingot",
+    rewardText: "+110 XP, Health Potion x2",
+    xp: 110,
+    rewardItem: "Health Potion",
+    rewardCount: 2,
+    check: (e) => e.player.inv.countItem("Iron Ingot") >= 1
+  },
+  {
+    id: "m4_assembler",
+    title: "Precision Electronics",
+    desc: "Fabricate a Circuit Assembler",
+    rewardText: "+150 XP, Micro Circuit x2",
+    xp: 150,
+    rewardItem: "Micro Circuit",
+    rewardCount: 2,
+    check: (e) => e.player.inv.countItem(ASSEMBLER) > 0 || e.isNearStation(ASSEMBLER)
+  },
+  {
+    id: "m5_gems",
+    title: "Deep Strata Riches",
+    desc: "Acquire Diamond or Cobalt Ore",
+    rewardText: "+180 XP, Dynamite x3",
+    xp: 180,
+    rewardItem: "Dynamite",
+    rewardCount: 3,
+    check: (e) => e.player.inv.countItem("Diamond") >= 1 || e.player.inv.countItem("Cobalt Ore") >= 1 || e.player.inv.countItem("Cobalt Ingot") >= 1
+  },
+  {
+    id: "m6_mantle",
+    title: "Mantle Descent",
+    desc: "Descend to Earth's Mantle (350m+)",
+    rewardText: "+240 XP, Hyper-Shield Flask",
+    xp: 240,
+    rewardItem: "Hyper-Shield Flask",
+    rewardCount: 1,
+    check: (e) => e.world.current_planet === "Earth" && Math.floor(e.player.y / TILE_SIZE) >= CRUST_BOTTOM
+  },
+  {
+    id: "m7_lunar",
+    title: "Off-World Launch",
+    desc: "Launch a Rocket to Luna or beyond",
+    rewardText: "+350 XP, Oxygen Tank",
+    xp: 350,
+    rewardItem: "Oxygen Tank",
+    rewardCount: 1,
+    check: (e) => e.world.current_planet !== "Earth"
+  },
+  {
+    id: "m8_dynamo",
+    title: "Reignite the Dynamo",
+    desc: "Craft the Planetary Dynamo",
+    rewardText: "+1000 XP (Victory!)",
+    xp: 1000,
+    rewardItem: null,
+    rewardCount: 0,
+    check: (e) => e.gameWon || e.player.inv.countItem("Planetary Dynamo") >= 1
+  }
+];
 
 // =============================================================================
 // COMPLETE ITEM DEFINITIONS
@@ -287,33 +382,33 @@ const ITEM_DEFINITIONS = {
   // Standard & Advanced Melee Weapons
   "Wood Sword": { type: "weapon", dmg: 8, desc: "Carved wooden blade. 8 damage." },
   "Stone Sword": { type: "weapon", dmg: 12, desc: "Granite broadsword. 12 damage." },
-  "Iron Dagger": { type: "weapon", dmg: 14, speed: 12, desc: "Swift stabbing blade. High speed." },
+  "Iron Dagger": { type: "weapon", dmg: 14, speed: 12, cooldown: 8, critBonus: 0.15, reach: 64, desc: "Swift stabbing blade. Rapid strikes & +15% Crit." },
   "Iron Sword": { type: "weapon", dmg: 18, desc: "Tempered steel blade. 18 damage." },
   "Iron Halberd": { type: "weapon", dmg: 22, reach: 58, desc: "Long thrust polearm. Great reach." },
   "Gold Sword": { type: "weapon", dmg: 24, desc: "Gilded royal longsword. 24 damage." },
   "Cobalt Glaive": { type: "weapon", dmg: 30, reach: 68, desc: "Sweeping magnetic polearm. 30 dmg, long reach." },
   "Obsidian Blade": { type: "weapon", dmg: 28, desc: "Vitreous obsidian cleaver. 28 damage." },
-  "Diamond Blade": { type: "weapon", dmg: 34, desc: "Flawless diamond broadsword. 34 damage." },
+  "Diamond Blade": { type: "weapon", dmg: 34, critBonus: 0.1, desc: "Flawless diamond broadsword. 34 damage." },
   "Core Blade": { type: "weapon", dmg: 42, desc: "Crystalline Inner Core Greatsword. 42 dmg." },
-  "Core Hammer": { type: "weapon", dmg: 48, tool_type: "hammer", tier: 5, mult: 2.2, aoe: 1, desc: "Tier 5: Crushing seismic maul with 3x3 blast." },
+  "Core Hammer": { type: "weapon", dmg: 48, tool_type: "hammer", tier: 5, mult: 2.2, aoe: 1, blastRadius: 72, desc: "Tier 5: Crushing seismic maul with 3x3 blast." },
   "Titanium Battleaxe": { type: "weapon", dmg: 50, desc: "Heavy Martian dual-bladed war axe." },
-  "Magma Claymore": { type: "weapon", dmg: 58, desc: "Infused with Ionian heat. Blasts targets." },
-  "Aetherium Scythe": { type: "weapon", dmg: 95, reach: 75, desc: "Reaps targets with zero-point plasma arcs." },
-  "Dark Matter Blade": { type: "weapon", dmg: 85, desc: "Plutonian blade tearing molecular bonds." },
-  "Infinity Singularity Blade": { type: "weapon", dmg: 220, desc: "The apex weapon of Omega Prime." },
+  "Magma Claymore": { type: "weapon", dmg: 58, blastRadius: 84, desc: "Infused with Ionian heat. Blasts nearby targets." },
+  "Aetherium Scythe": { type: "weapon", dmg: 95, reach: 82, slashWave: true, desc: "Reaps targets with zero-point plasma arcs." },
+  "Dark Matter Blade": { type: "weapon", dmg: 85, critBonus: 0.15, desc: "Plutonian blade tearing molecular bonds." },
+  "Infinity Singularity Blade": { type: "weapon", dmg: 220, reach: 96, slashWave: true, critBonus: 0.25, desc: "The apex weapon of Omega Prime." },
 
   // Ranged & Magic Weapons
   "Wood Shortbow": { type: "ranged", dmg: 10, desc: "Handcrafted bow. Fires arrows." },
-  "Iron Crossbow": { type: "ranged", dmg: 20, desc: "Mechanical iron crossbow. High velocity." },
-  "Titanium Repeater": { type: "ranged", dmg: 45, desc: "Rapid-fire aerospace alloy repeater." },
-  "Uranium Railgun": { type: "ranged", dmg: 78, desc: "Depleted-uranium hypervelocity slug thrower." },
-  "Thermal Pulse Rifle": { type: "ranged", dmg: 65, desc: "Ionian geothermal beam launcher." },
-  "Tachyon Bow": { type: "ranged", dmg: 110, desc: "Bow firing faster-than-light beams." },
-  "Antimatter Annihilator": { type: "ranged", dmg: 150, desc: "Proximan cataclysmic blaster." },
+  "Iron Crossbow": { type: "ranged", dmg: 20, cooldown: 14, desc: "Mechanical iron crossbow. High velocity." },
+  "Titanium Repeater": { type: "ranged", dmg: 45, cooldown: 11, desc: "Rapid-fire aerospace alloy repeater." },
+  "Uranium Railgun": { type: "ranged", dmg: 78, projType: "pulse", pierce: true, desc: "Depleted-uranium hypervelocity slug thrower." },
+  "Thermal Pulse Rifle": { type: "ranged", dmg: 65, projType: "pulse", cooldown: 14, desc: "Ionian geothermal beam launcher." },
+  "Tachyon Bow": { type: "ranged", dmg: 110, projType: "pulse", pierce: true, cooldown: 12, desc: "Bow firing faster-than-light beams." },
+  "Antimatter Annihilator": { type: "ranged", dmg: 150, projType: "pulse", blastRadius: 70, desc: "Proximan cataclysmic blaster." },
   "Arcane Flame Wand": { type: "magic", dmg: 16, desc: "Fires fiery magic sparks." },
-  "Frost Scepter": { type: "magic", dmg: 30, desc: "Europan cryo bolt projector." },
-  "Amethyst Star-Staff": { type: "magic", dmg: 44, desc: "Projects crystalline homing resonance bolts." },
-  "Helium Plasma Wand": { type: "magic", dmg: 52, desc: "Lunar fusion-charged arcane caster." },
+  "Frost Scepter": { type: "magic", dmg: 30, projType: "ice", desc: "Europan cryo bolt projector. Chills foes." },
+  "Amethyst Star-Staff": { type: "magic", dmg: 44, projType: "homing", desc: "Projects crystalline homing resonance bolts." },
+  "Helium Plasma Wand": { type: "magic", dmg: 52, projType: "pulse", desc: "Lunar fusion-charged arcane caster." },
 
   // Standard Harvesting Tools
   "Wood Pickaxe": { type: "tool", tool_type: "pickaxe", tier: 1, mult: 1.3, desc: "Tier 1: 1.3x speed on Stone & Coal." },
@@ -419,10 +514,9 @@ for (let t = 1; t <= 15; t++) {
 // =============================================================================
 const RECIPES = [
   // Hand Crafting (Basic Survival & Timber)
-  { result: CHEST, count: 1, req: { [PLANKS]: 8 }, station: "workbench" },
   { result: PLANKS, count: 4, req: { [WOOD]: 1 }, station: "hand" },
-  { result: TORCH, count: 4, req: { [WOOD]: 1, "Coal": 1 }, station: "hand" },
   { result: WORKBENCH, count: 1, req: { [PLANKS]: 4 }, station: "hand" },
+  { result: TORCH, count: 4, req: { [WOOD]: 1, "Coal": 1 }, station: "hand" },
   { result: FURNACE, count: 1, req: { [STONE]: 8, "Coal": 2 }, station: "hand" },
   { result: "Wood Pickaxe", count: 1, req: { [PLANKS]: 4 }, station: "hand" },
   { result: "Wood Axe", count: 1, req: { [PLANKS]: 3 }, station: "hand" },
@@ -434,6 +528,7 @@ const RECIPES = [
   { result: "Stone Shovel", count: 1, req: { [STONE]: 2, [PLANKS]: 2 }, station: "hand" },
   { result: "Stone Sword", count: 1, req: { [STONE]: 3, [PLANKS]: 2 }, station: "hand" },
   { result: "Dynamite", count: 2, req: { "Coal": 2, [STONE]: 4 }, station: "hand" },
+  { result: CHEST, count: 1, req: { [PLANKS]: 8 }, station: "workbench" },
 
   // Furnace Smelting
   { result: "Iron Ingot", count: 1, req: { "Iron Ore": 1, "Coal": 1 }, station: "furnace" },
@@ -561,20 +656,22 @@ const RECIPES = [
 // =============================================================================
 
 // UI Coordinate Helpers
-const INV_UI_X = Math.floor((SCREEN_WIDTH - 780) / 2);
-const INV_UI_Y = Math.floor((SCREEN_HEIGHT - 540) / 2);
+const INV_UI_W = 840;
+const INV_UI_H = 560;
+const INV_UI_X = Math.floor((SCREEN_WIDTH - INV_UI_W) / 2);
+const INV_UI_Y = Math.floor((SCREEN_HEIGHT - INV_UI_H) / 2);
 
 function getSlotRect(idx) {
   const col = idx % 10;
-  const gx = INV_UI_X + 160 + col * 48;
-  const gy = (idx < 10) ? (INV_UI_Y + 185) : (idx < 20) ? (INV_UI_Y + 75) : (INV_UI_Y + 128);
+  const gx = INV_UI_X + 156 + col * 48;
+  const gy = (idx < 10) ? (INV_UI_Y + 184) : (idx < 20) ? (INV_UI_Y + 72) : (INV_UI_Y + 122);
   return { x: gx, y: gy, w: 44, h: 44 };
 }
 
 function getArmorRect(slotName) {
-  const ax = INV_UI_X + 45;
-  const ay = INV_UI_Y + ((slotName === "helmet") ? 75 : (slotName === "chest") ? 128 : 185);
-  return { x: ax, y: ay, w: 46, h: 46 };
+  const ax = INV_UI_X + 20;
+  const ay = INV_UI_Y + ((slotName === "helmet") ? 72 : (slotName === "chest") ? 122 : 184);
+  return { x: ax, y: ay, w: 44, h: 44 };
 }
 
 function getBlockMaterial(bid) {
@@ -1163,15 +1260,23 @@ class UnifiedTextureAtlas {
 class SoundEngine {
   constructor() {
     this.ctx = null;
+    this.masterGain = null;
     this.buffers = {};
     this.enabled = false;
+    this.muted = false;
   }
 
   init() {
-    if (this.ctx) return;
+    if (this.ctx) {
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      return;
+    }
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
     this.ctx = new AudioContextClass();
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = this.muted ? 0 : 0.32;
+    this.masterGain.connect(this.ctx.destination);
     this.enabled = true;
     if (this.ctx.state === "suspended") {
       this.ctx.resume();
@@ -1179,12 +1284,23 @@ class SoundEngine {
     this._bakeAllSounds();
   }
 
-  play(name) {
-    if (!this.enabled || !this.ctx || !this.buffers[name]) return;
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setValueAtTime(this.muted ? 0 : 0.32, this.ctx.currentTime);
+    }
+    return this.muted;
+  }
+
+  play(name, pitchJitter = 0) {
+    if (this.muted || !this.enabled || !this.ctx || !this.buffers[name]) return;
     if (this.ctx.state === "suspended") this.ctx.resume();
     const src = this.ctx.createBufferSource();
     src.buffer = this.buffers[name];
-    src.connect(this.ctx.destination);
+    if (pitchJitter > 0) {
+      src.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitchJitter;
+    }
+    src.connect(this.masterGain || this.ctx.destination);
     src.start();
   }
 
@@ -1218,8 +1334,12 @@ class SoundEngine {
     this.buffers.break_glass = this._makeBuffer(0.14, (t) => (Math.random() * 1.8 - 0.9) * ((1 - t) ** 1.8));
 
     this.buffers.jump = this._makeBuffer(0.11, (t) => Math.sin(2 * Math.PI * (240 + 320 * t) * t) * (1 - t));
+    this.buffers.dash = this._makeBuffer(0.14, (t) => ((Math.random() * 1.2 - 0.6) * 0.55 + Math.sin(2 * Math.PI * (520 - 340 * t) * t) * 0.45) * ((1 - t) ** 1.3));
     this.buffers.place = this._makeBuffer(0.06, (t) => (2 * Math.abs(2 * (((150 - 80 * t) * t) % 1) - 1) - 1) * (1 - t));
     this.buffers.hurt = this._makeBuffer(0.16, (t) => (2 * (((170 - 120 * t) * t) % 1) - 1) * (1 - t));
+    this.buffers.crit = this._makeArpeggio([880, 1320], 0.12);
+    this.buffers.ice = this._makeBuffer(0.12, (t) => Math.sin(2 * Math.PI * (1600 - 400 * t) * t) * ((1 - t) ** 1.6));
+    this.buffers.enemy_shoot = this._makeBuffer(0.12, (t) => Math.sin(2 * Math.PI * (340 - 180 * t) * t) * ((1 - t) ** 1.4));
     this.buffers.click = this._makeBuffer(0.025, (t) => Math.sin(2 * Math.PI * (800 - 400 * t) * t) * (1 - t));
     this.buffers.burn = this._makeBuffer(0.16, (t) => (Math.random() * 1.6 - 0.8 + Math.sin(2 * Math.PI * 220 * t) * 0.4) * (1 - t));
     this.buffers.smelt = this._makeBuffer(0.24, (t) => (Math.random() * 1.6 - 0.8 + Math.sin(2 * Math.PI * 220 * t) * 0.4) * (1 - t));
@@ -1229,7 +1349,9 @@ class SoundEngine {
 
     this.buffers.craft = this._makeArpeggio([523, 659, 784], 0.20);
     this.buffers.potion = this._makeArpeggio([440, 554, 659], 0.15);
+    this.buffers.bonus = this._makeArpeggio([880, 1175], 0.14);
     this.buffers.level_up = this._makeArpeggio([523, 659, 784, 1046], 0.35);
+    this.buffers.mission = this._makeArpeggio([523, 659, 784, 1046, 1318], 0.42);
     this.buffers.warp = this._makeArpeggio([300, 450, 600, 900, 1200], 0.40);
   }
 
@@ -1259,6 +1381,7 @@ class OptimizedLighting {
     this.canvas.width = LIGHT_W;
     this.canvas.height = LIGHT_H;
     this.ctx = this.canvas.getContext("2d");
+    this.tick = 0;
 
     this.stamps = {};
     for (const r of [16, 24, 35, 45]) {
@@ -1267,8 +1390,8 @@ class OptimizedLighting {
       cvs.height = r * 2;
       const c = cvs.getContext("2d");
       const g = c.createRadialGradient(r, r, 2, r, r, r);
-      g.addColorStop(0, "rgba(255, 225, 160, 0.95)");
-      g.addColorStop(0.45, "rgba(255, 185, 90, 0.45)");
+      g.addColorStop(0, "rgba(255, 225, 165, 0.96)");
+      g.addColorStop(0.45, "rgba(255, 185, 95, 0.45)");
       g.addColorStop(1, "rgba(0, 0, 0, 0)");
       c.fillStyle = g;
       c.fillRect(0, 0, r * 2, r * 2);
@@ -1283,45 +1406,76 @@ class OptimizedLighting {
     return { stamp: this.stamps[45], r: 45 };
   }
 
-  render(mainCtx, player, world, camX, camY) {
+  render(mainCtx, player, world, camX, camY, projectiles = []) {
+    this.tick++;
     const pTx = Math.floor((player.x + player.w / 2) / TILE_SIZE);
     const pTy = Math.floor(player.y / TILE_SIZE);
-    const surfY = world.getSurfaceY(pTx);
+    const pSurfY = world.getSurfaceY(pTx);
 
-    let amb = "#28262a";
+    let caveAmb = "#24232c";
     if (world.current_planet === "Earth") {
-      if (pTy <= surfY) {
-        amb = "#b0b0ba";
-      } else if (pTy < CRUST_BOTTOM) {
-        amb = "#28262a";
+      if (pTy < CRUST_BOTTOM) {
+        caveAmb = "#24232c";
       } else if (pTy < UPPER_MANTLE_BOTTOM) {
-        amb = "#231c1e";
+        caveAmb = "#2a1e22";
       } else if (pTy < LOWER_MANTLE_BOTTOM) {
-        amb = "#502819";
+        caveAmb = "#522819";
       } else if (pTy < OUTER_CORE_BOTTOM) {
-        amb = "#964b14";
+        caveAmb = "#984c16";
       } else {
-        amb = "#b4aa82";
+        caveAmb = "#bab086";
       }
     } else {
-      amb = (pTy <= surfY) ? "#2d2d37" : "#191920";
+      caveAmb = "#1b1c26";
     }
 
-    this.ctx.fillStyle = amb;
+    this.ctx.globalCompositeOperation = "source-over";
+    this.ctx.fillStyle = caveAmb;
     this.ctx.fillRect(0, 0, LIGHT_W, LIGHT_H);
-    this.ctx.globalCompositeOperation = "lighter";
-
-    const px = Math.floor((player.x + player.w / 2 - camX) / LIGHT_SCALE);
-    const py = Math.floor((player.y + player.h / 2 - camY) / LIGHT_SCALE);
-    const pStamp = this.stamps[35];
-    if (pStamp) {
-      this.ctx.drawImage(pStamp, px - 35, py - 35);
-    }
 
     const minTx = Math.max(0, Math.floor(camX / TILE_SIZE));
     const maxTx = Math.min(world.width, Math.ceil((camX + SCREEN_WIDTH) / TILE_SIZE));
     const minTy = Math.max(0, Math.floor(camY / TILE_SIZE));
     const maxTy = Math.min(world.height, Math.ceil((camY + SCREEN_HEIGHT) / TILE_SIZE));
+
+    const hasBrightAtmo = ["Mars", "Venus", "Titan", "Io", "Proxima b"].includes(world.current_planet);
+    const surfLight = world.current_planet === "Earth" ? "#ffffff" : hasBrightAtmo ? "#bcc0cc" : "#808aa4";
+    const fadeH = Math.ceil((TILE_SIZE * 2.2) / LIGHT_SCALE);
+
+    for (let tx = minTx; tx < maxTx; tx++) {
+      const colSurfY = world.getSurfaceY(tx);
+      const colX = Math.floor((tx * TILE_SIZE - camX) / LIGHT_SCALE);
+      const nextX = Math.ceil(((tx + 1) * TILE_SIZE - camX) / LIGHT_SCALE);
+      const colW = Math.max(1, nextX - colX);
+      const surfScreenY = Math.floor(((colSurfY + 0.5) * TILE_SIZE - camY) / LIGHT_SCALE);
+
+      if (surfScreenY > 0) {
+        this.ctx.fillStyle = surfLight;
+        this.ctx.fillRect(colX, 0, colW, Math.min(LIGHT_H, surfScreenY));
+      }
+      if (surfScreenY < LIGHT_H && surfScreenY + fadeH > 0) {
+        const g = this.ctx.createLinearGradient(0, surfScreenY, 0, surfScreenY + fadeH);
+        g.addColorStop(0, surfLight);
+        g.addColorStop(1, caveAmb);
+        this.ctx.fillStyle = g;
+        this.ctx.fillRect(colX, surfScreenY, colW, fadeH);
+      }
+    }
+
+    this.ctx.globalCompositeOperation = "lighter";
+
+    // Player subterranean headlamp (full underground, subtle on dark worlds, off in bright Earth daylight)
+    if (pTy > pSurfY || world.current_planet !== "Earth") {
+      const px = Math.floor((player.x + player.w / 2 - camX) / LIGHT_SCALE);
+      const py = Math.floor((player.y + player.h / 2 - camY) / LIGHT_SCALE);
+      const pStamp = this.stamps[35];
+      if (pStamp) {
+        this.ctx.save();
+        this.ctx.globalAlpha = (pTy > pSurfY) ? 0.92 : 0.45;
+        this.ctx.drawImage(pStamp, px - 35, py - 35);
+        this.ctx.restore();
+      }
+    }
 
     for (let tx = minTx; tx < maxTx; tx++) {
       for (let ty = minTy; ty < maxTy; ty++) {
@@ -1331,9 +1485,34 @@ class OptimizedLighting {
           const ly = Math.floor((ty * TILE_SIZE + TILE_SIZE / 2 - camY) / LIGHT_SCALE);
           const targetRad = Math.floor(BLOCK_DATA[t].light / LIGHT_SCALE);
           const { stamp, r } = this._getStamp(targetRad);
-          this.ctx.drawImage(stamp, lx - r, ly - r);
+          const flick = (t === TORCH || t === LAVA || t === MAGMA_STONE || t === MOLTEN_CORE)
+            ? 0.88 + Math.sin(this.tick * 0.16 + tx * 2.7 + ty * 5.3) * 0.1
+            : 1.0;
+          if (flick < 0.99) {
+            this.ctx.save();
+            this.ctx.globalAlpha = flick;
+            this.ctx.drawImage(stamp, lx - r, ly - r);
+            this.ctx.restore();
+          } else {
+            this.ctx.drawImage(stamp, lx - r, ly - r);
+          }
         }
       }
+    }
+
+    // Dynamic glow for projectiles
+    const prStamp = this.stamps[16];
+    if (prStamp && projectiles.length > 0) {
+      this.ctx.save();
+      this.ctx.globalAlpha = 0.72;
+      for (const p of projectiles) {
+        if (p.type !== "arrow") {
+          const lx = Math.floor((p.x - camX) / LIGHT_SCALE);
+          const ly = Math.floor((p.y - camY) / LIGHT_SCALE);
+          this.ctx.drawImage(prStamp, lx - 16, ly - 16);
+        }
+      }
+      this.ctx.restore();
     }
 
     this.ctx.globalCompositeOperation = "source-over";
@@ -1353,7 +1532,7 @@ class OptimizedLighting {
 // PARTICLES & FLOATING TELEMETRY TEXTS
 // =============================================================================
 class Particle {
-  constructor(x, y, vx, vy, color, size, life) {
+  constructor(x, y, vx, vy, color, size, life, gravity = 0.18) {
     this.x = x;
     this.y = y;
     this.vx = vx;
@@ -1362,12 +1541,13 @@ class Particle {
     this.size = size;
     this.max_life = life;
     this.life = life;
+    this.gravity = gravity;
   }
 
   update() {
     this.x += this.vx;
     this.y += this.vy;
-    this.vy += 0.18;
+    this.vy += this.gravity;
     this.life--;
   }
 
@@ -1376,6 +1556,64 @@ class Particle {
     const sz = Math.max(1, Math.floor(this.size * (this.life / this.max_life)));
     ctx.fillStyle = this.color;
     ctx.fillRect(Math.floor(this.x - camX), Math.floor(this.y - camY), sz, sz);
+  }
+}
+
+class SlashArc {
+  constructor(x, y, angle, radius, color = "#ffd700", life = 12) {
+    this.x = x;
+    this.y = y;
+    this.angle = angle;
+    this.radius = radius;
+    this.color = color;
+    this.life = life;
+    this.max_life = life;
+  }
+
+  update() {
+    this.life--;
+  }
+
+  draw(ctx, camX, camY) {
+    if (this.life <= 0) return;
+    const t = this.life / this.max_life;
+    ctx.save();
+    ctx.globalAlpha = t * 0.9;
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = Math.max(2, 6 * t);
+    ctx.beginPath();
+    ctx.arc(this.x - camX, this.y - camY, this.radius, this.angle - 0.85, this.angle + 0.85);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+class Shockwave {
+  constructor(x, y, maxRadius, color = "#5adcff", life = 18) {
+    this.x = x;
+    this.y = y;
+    this.maxRadius = maxRadius;
+    this.color = color;
+    this.life = life;
+    this.max_life = life;
+  }
+
+  update() {
+    this.life--;
+  }
+
+  draw(ctx, camX, camY) {
+    if (this.life <= 0) return;
+    const progress = 1 - this.life / this.max_life;
+    const r = Math.max(4, this.maxRadius * progress);
+    ctx.save();
+    ctx.globalAlpha = (1 - progress) * 0.85;
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = Math.max(1.5, 4 * (1 - progress));
+    ctx.beginPath();
+    ctx.arc(this.x - camX, this.y - camY, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -1398,9 +1636,13 @@ class FloatingText {
     const alpha = Math.max(0, Math.min(1, this.life / this.max_life));
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = this.color;
     ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
-    ctx.fillText(this.text, Math.floor(this.x - camX), Math.floor(this.y - camY));
+    const dx = Math.floor(this.x - camX);
+    const dy = Math.floor(this.y - camY);
+    ctx.fillStyle = "rgba(8, 10, 16, 0.85)";
+    ctx.fillText(this.text, dx + 1, dy + 1);
+    ctx.fillStyle = this.color;
+    ctx.fillText(this.text, dx, dy);
     ctx.restore();
   }
 }
@@ -1423,6 +1665,23 @@ class InventoryManager {
   canAddItem(item) {
     for (let i = 0; i < 30; i++) {
       if (this.slots[i] === null || this._match(this.slots[i].item, item)) return true;
+    }
+    return false;
+  }
+
+  canCraftRecipe(req, resultItem) {
+    if (this.canAddItem(resultItem)) return true;
+    // Check if removing exact ingredients will empty at least one slot
+    for (const [rk, ramt] of Object.entries(req)) {
+      let rem = ramt;
+      for (let i = 0; i < 30; i++) {
+        const s = this.slots[i];
+        if (s && this._match(s.item, rk)) {
+          if (s.count <= rem) return true;
+          rem -= s.count;
+          if (rem <= 0) break;
+        }
+      }
     }
     return false;
   }
@@ -1482,8 +1741,13 @@ class World {
     this.tiles = Array.from({ length: width }, () => new Array(height).fill(AIR));
     this.surfaceHeights = new Array(width).fill(CRUST_SURFACE);
     this.damage_map = new Map();
+    this.lootCaches = new Set();
     this.fluid_tick = 0;
     this.current_planet = "Earth";
+  }
+
+  _isSurfaceGround(t) {
+    return isTileSolid(t) && t !== WOOD && t !== GLASS && t !== BIO_GLASS && t !== CRYSTAL_GLASS;
   }
 
   // Precompute surface heights once per world generation
@@ -1491,9 +1755,7 @@ class World {
     for (let x = 0; x < this.width; x++) {
       let found = CRUST_SURFACE;
       for (let y = 0; y < this.height; y++) {
-        const t = this.tiles[x][y];
-        // Solid ground surface definition (ignores trees, foliage, and transparent furniture)
-        if (t !== AIR && t !== LEAVES && t !== WOOD && t !== LAVA && t !== TORCH && t !== LANTERN) {
+        if (this._isSurfaceGround(this.tiles[x][y])) {
           found = y;
           break;
         }
@@ -1502,11 +1764,12 @@ class World {
     }
   }
 
-  // Instant O(1) lookup during rendering (Eliminates the lag)
+  // Instant O(1) lookup during rendering
   getSurfaceY(tx) {
     if (tx < 0 || tx >= this.width) return CRUST_SURFACE;
     return this.surfaceHeights[tx];
   }
+
   _spawnVein(oreId, minY, maxY, count, size, validHosts) {
     for (let i = 0; i < count; i++) {
       let vx = 3 + Math.floor(Math.random() * (this.width - 6));
@@ -1549,7 +1812,10 @@ class World {
   _spawnStructures(count = 8, minY = 35, maxY = 125) {
     for (let i = 0; i < count; i++) {
       const rx = 10 + Math.floor(Math.random() * (this.width - 24));
-      const ry = minY + Math.floor(Math.random() * (maxY - minY));
+      const surfAtRx = this.surfaceHeights[rx] || CRUST_SURFACE;
+      const safeMinY = Math.max(minY, surfAtRx + 7);
+      if (safeMinY >= maxY - 2) continue;
+      const ry = safeMinY + Math.floor(Math.random() * (maxY - safeMinY));
       const w = 7 + Math.floor(Math.random() * 5);
       const h = 5 + Math.floor(Math.random() * 3);
 
@@ -1585,12 +1851,14 @@ class World {
       this.tiles[midX][floorY] = WORKBENCH;
       this.tiles[midX - 1][floorY] = WOOD_CHAIR;
       this.tiles[midX + 1][floorY] = CHEST;
+      this.lootCaches.add(`${midX + 1},${floorY}`);
     }
   }
 
   generate(planetName = "Earth") {
     this.current_planet = planetName;
     this.damage_map.clear();
+    this.lootCaches.clear();
     this.tiles = Array.from({ length: this.width }, () => new Array(this.height).fill(AIR));
 
     if (planetName === "Earth") {
@@ -1598,8 +1866,7 @@ class World {
     } else {
       this._generateExtraterrestrial(planetName);
     }
-    
-    // Add this line at the bottom of generate():
+
     this.recomputeSurfaces();
   }
 
@@ -1609,6 +1876,7 @@ class World {
       const h = Math.floor(CRUST_SURFACE + Math.sin(x * 0.12) * 5 + Math.sin(x * 0.04) * 7);
       heights.push(h);
     }
+    this.surfaceHeights = heights.slice();
 
     for (let x = 0; x < this.width; x++) {
       const g = heights[x];
@@ -1643,7 +1911,10 @@ class World {
 
     this._spawnStructures(9, 38, 115);
 
+    const centerX = Math.floor(this.width / 2);
     for (let x = 2; x < this.width - 3; x++) {
+      // Keep an open meadow around world center so player never spawns in a tree canopy
+      if (Math.abs(x - centerX) <= 3) continue;
       const g = heights[x];
       if (x % 6 === 3 && g > 10 && this.tiles[x][g] === GRASS) {
         const trunk = 4 + Math.floor(Math.random() * 3);
@@ -1669,6 +1940,7 @@ class World {
     for (let x = 0; x < this.width; x++) {
       heights.push(Math.floor(CRUST_SURFACE + Math.sin(x * 0.18) * 6 + Math.cos(x * 0.05) * 5));
     }
+    this.surfaceHeights = heights.slice();
 
     for (let x = 0; x < this.width; x++) {
       const g = heights[x];
@@ -1694,13 +1966,15 @@ class World {
     if (x >= 0 && x < this.width && y >= 0 && y < this.height) {
       this.tiles[x][y] = tile;
       this.damage_map.delete(`${x},${y}`);
+      if (tile !== CHEST) {
+        this.lootCaches.delete(`${x},${y}`);
+      }
 
       // Recalculate surface height for this specific column if near surface
       if (y <= this.surfaceHeights[x] + 2) {
         let found = CRUST_SURFACE;
         for (let cy = 0; cy < this.height; cy++) {
-          const t = this.tiles[x][cy];
-          if (t !== AIR && t !== LEAVES && t !== WOOD && t !== LAVA && t !== TORCH && t !== LANTERN) {
+          if (this._isSurfaceGround(this.tiles[x][cy])) {
             found = cy;
             break;
           }
@@ -1778,10 +2052,10 @@ class World {
 } // end of class World
 
 // =============================================================================
-// ENTITIES: SLIME ENEMY, PROJECTILE & PLAYER
+// ENTITIES: ENEMIES, PROJECTILES & KINEMATIC PLAYER
 // =============================================================================
 class SlimeEnemy {
-  constructor(x, y, etype = "Crust") {
+  constructor(x, y, etype = "Crust", planetTier = 0) {
     this.x = x;
     this.y = y;
     this.w = 28;
@@ -1789,25 +2063,59 @@ class SlimeEnemy {
     this.vx = 0;
     this.vy = 0;
     this.type = etype;
-    this.max_hp = (etype === "Crust") ? 35 : (etype === "Mantle") ? 90 : 220;
+    this.planetTier = planetTier;
+    const tierScale = 1 + planetTier * 0.28;
+    const baseHp = (etype === "Crust") ? 35 : (etype === "Mantle") ? 90 : 220;
+    const baseDmg = (etype === "Crust") ? 12 : (etype === "Mantle") ? 24 : 45;
+    this.max_hp = Math.round(baseHp * tierScale);
     this.hp = this.max_hp;
-    this.damage = (etype === "Crust") ? 12 : (etype === "Mantle") ? 24 : 45;
+    this.damage = Math.round(baseDmg * (1 + planetTier * 0.16));
     this.color = (etype === "Crust") ? "#50c864" : (etype === "Mantle") ? "#dc5a28" : "#fff078";
     this.jumpTimer = Math.floor(Math.random() * 60) + 30;
     this.onGround = false;
+    this.hitFlash = 0;
+    this.chillTimer = 0;
+    this.squash = 1.0;
+    this.facing = 1;
+    this.xpValue = this.max_hp;
   }
 
   _isSolid(world, tx, ty) {
-    return ![AIR, TORCH, LAVA, LANTERN, NEON_LAMP, WOOD_TABLE, WOOD_CHAIR, PLASMA_SCONCE, LASER_BARRIER].includes(world.getTile(tx, ty));
+    return isTileSolid(world.getTile(tx, ty));
+  }
+
+  rollDrop(planetName) {
+    if (planetName !== "Earth" && PLANET_DATA[planetName]) {
+      const ore = BLOCK_DATA[PLANET_DATA[planetName].ore_block]?.drop;
+      if (ore && Math.random() < 0.75) return [ore, 1 + Math.floor(Math.random() * 2)];
+    }
+    if (this.type === "Core") {
+      return Math.random() < 0.5 ? ["Core Metal", 1] : ["Hyper-Shield Flask", 1];
+    }
+    if (this.type === "Mantle") {
+      return Math.random() < 0.5 ? ["Amethyst", 1] : ["Gold Ore", 1];
+    }
+    const r = Math.random();
+    if (r < 0.35) return ["Coal", 2];
+    if (r < 0.55) return ["Health Potion", 1];
+    if (r < 0.7) return ["Iron Ore", 1];
+    return null;
   }
 
   update(world, player) {
+    if (this.hitFlash > 0) this.hitFlash--;
+    if (this.chillTimer > 0) this.chillTimer--;
+    this.squash += (1.0 - this.squash) * 0.2;
+
+    const chillMult = this.chillTimer > 0 ? 0.5 : 1.0;
     this.vy = Math.min(9, this.vy + 0.35);
     this.jumpTimer--;
     if (this.jumpTimer <= 0 && this.onGround) {
-      this.jumpTimer = Math.floor(Math.random() * 60) + 40;
+      this.jumpTimer = Math.floor(Math.random() * 55) + 35;
       this.vy = -7.2;
-      this.vx = (player.x > this.x ? 1 : -1) * (2 + Math.random());
+      this.facing = player.x > this.x ? 1 : -1;
+      this.vx = this.facing * (2.1 + Math.random()) * chillMult;
+      this.squash = 0.78;
     }
 
     if (this.onGround) this.vx *= 0.82;
@@ -1829,12 +2137,13 @@ class SlimeEnemy {
       }
     }
 
+    const wasOnGround = this.onGround;
     this.y += this.vy;
     this.onGround = false;
     const vLeft = Math.floor(this.x / TILE_SIZE);
     const vRight = Math.floor((this.x + this.w - 1) / TILE_SIZE);
     const vTop = Math.floor(this.y / TILE_SIZE);
-    const vBottom = Math.floor((this.y + this.h) / TILE_SIZE);
+    const vBottom = Math.floor(this.vy < 0 ? (this.y + this.h - 1) / TILE_SIZE : (this.y + this.h) / TILE_SIZE);
 
     for (let ty = vTop; ty <= vBottom; ty++) {
       for (let tx = vLeft; tx <= vRight; tx++) {
@@ -1842,6 +2151,7 @@ class SlimeEnemy {
           if (this.vy > 0) {
             this.y = ty * TILE_SIZE - this.h;
             this.onGround = true;
+            if (!wasOnGround) this.squash = 1.28;
           } else if (this.vy < 0) {
             this.y = (ty + 1) * TILE_SIZE;
           }
@@ -1854,18 +2164,29 @@ class SlimeEnemy {
   draw(ctx, camX, camY) {
     const dx = Math.floor(this.x - camX);
     const dy = Math.floor(this.y - camY);
+    const rx = (this.w / 2) * this.squash;
+    const ry = (this.h / 2) / this.squash;
+    const cy = dy + this.h - ry;
 
-    ctx.fillStyle = this.color;
+    ctx.fillStyle = this.hitFlash > 0 ? "#ffffff" : this.chillTimer > 0 ? "#7de8ff" : this.color;
     ctx.beginPath();
-    ctx.ellipse(dx + this.w / 2, dy + this.h / 2, this.w / 2, this.h / 2, 0, 0, Math.PI * 2);
+    ctx.ellipse(dx + this.w / 2, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(dx + 8, dy + 6, 3, 3);
-    ctx.fillRect(dx + 16, dy + 6, 3, 3);
+
+    // Specular highlight
+    ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
+    ctx.beginPath();
+    ctx.ellipse(dx + this.w / 2 - 4, cy - ry * 0.45, rx * 0.4, ry * 0.22, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    const eyeShift = this.facing > 0 ? 3 : -3;
+    ctx.fillStyle = "#10141c";
+    ctx.fillRect(dx + 8 + eyeShift, cy - 3, 3, 4);
+    ctx.fillRect(dx + 16 + eyeShift, cy - 3, 3, 4);
 
     if (this.hp < this.max_hp) {
       const pct = Math.max(0, this.hp / this.max_hp);
-      ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
       ctx.fillRect(dx - 2, dy - 9, 32, 5);
       ctx.fillStyle = COLOR_HP;
       ctx.fillRect(dx - 2, dy - 9, Math.floor(32 * pct), 5);
@@ -1873,20 +2194,267 @@ class SlimeEnemy {
   }
 }
 
+class WispEnemy {
+  constructor(x, y, etype = "Crust", planetTier = 0) {
+    this.x = x;
+    this.y = y;
+    this.w = 24;
+    this.h = 24;
+    this.vx = 0;
+    this.vy = 0;
+    this.type = etype;
+    this.planetTier = planetTier;
+    const tierScale = 1 + planetTier * 0.25;
+    this.max_hp = Math.round((etype === "Core" ? 160 : etype === "Mantle" ? 75 : 32) * tierScale);
+    this.hp = this.max_hp;
+    this.damage = Math.round((etype === "Core" ? 36 : etype === "Mantle" ? 20 : 11) * (1 + planetTier * 0.15));
+    this.color = etype === "Core" ? "#ff47b5" : etype === "Mantle" ? "#b84dff" : "#38e8ff";
+    this.phase = Math.random() * Math.PI * 2;
+    this.hitFlash = 0;
+    this.chillTimer = 0;
+    this.xpValue = Math.round(this.max_hp * 1.25);
+  }
+
+  rollDrop(planetName) {
+    if (planetName !== "Earth" && PLANET_DATA[planetName]) {
+      const ore = BLOCK_DATA[PLANET_DATA[planetName].ore_block]?.drop;
+      if (ore) return [ore, 1];
+    }
+    const r = Math.random();
+    if (r < 0.35) return ["Amethyst", 1];
+    if (r < 0.7) return [TORCH, 3];
+    return ["Health Potion", 1];
+  }
+
+  update(world, player) {
+    if (this.hitFlash > 0) this.hitFlash--;
+    if (this.chillTimer > 0) this.chillTimer--;
+    this.phase += 0.08;
+
+    const chillMult = this.chillTimer > 0 ? 0.5 : 1.0;
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2 - 8;
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h / 2;
+    const ang = Math.atan2(py - cy, px - cx);
+    const speed = 1.65 * chillMult;
+
+    this.vx += (Math.cos(ang) * speed - this.vx) * 0.08;
+    this.vy += (Math.sin(ang) * speed + Math.sin(this.phase) * 0.9 - this.vy) * 0.08;
+    this.x = Math.max(TILE_SIZE, Math.min(this.x + this.vx, (world.width - 2) * TILE_SIZE));
+    this.y = Math.max(TILE_SIZE, Math.min(this.y + this.vy, (world.height - 3) * TILE_SIZE));
+  }
+
+  draw(ctx, camX, camY) {
+    const cx = Math.floor(this.x + this.w / 2 - camX);
+    const cy = Math.floor(this.y + this.h / 2 - camY);
+    const pulse = 1 + Math.sin(this.phase * 2) * 0.14;
+
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = this.hitFlash > 0 ? "#ffffff" : this.chillTimer > 0 ? "#82e1ff" : this.color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 16 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (this.hp < this.max_hp) {
+      const pct = Math.max(0, this.hp / this.max_hp);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
+      ctx.fillRect(cx - 14, cy - 20, 28, 4);
+      ctx.fillStyle = COLOR_HP;
+      ctx.fillRect(cx - 14, cy - 20, Math.floor(28 * pct), 4);
+    }
+  }
+}
+
+class SpitterEnemy extends SlimeEnemy {
+  constructor(x, y, etype = "Mantle", planetTier = 0) {
+    super(x, y, etype, planetTier);
+    this.w = 30;
+    this.h = 28;
+    this.max_hp = Math.round(this.max_hp * 1.15);
+    this.hp = this.max_hp;
+    this.color = etype === "Core" ? "#ff3870" : "#ff8833";
+    this.shootTimer = 90 + Math.floor(Math.random() * 50);
+    this.xpValue = Math.round(this.max_hp * 1.3);
+  }
+
+  rollDrop(planetName) {
+    if (planetName !== "Earth" && PLANET_DATA[planetName]) {
+      const ore = BLOCK_DATA[PLANET_DATA[planetName].ore_block]?.drop;
+      if (ore) return [ore, 2];
+    }
+    return Math.random() < 0.5 ? ["Coal", 3] : ["Cobalt Ore", 1];
+  }
+
+  update(world, player, projectiles, sound) {
+    super.update(world, player);
+    if (this.chillTimer > 0) return;
+
+    this.shootTimer--;
+    const dist = Math.hypot(player.x - this.x, player.y - this.y);
+    if (this.shootTimer <= 0 && dist < 380 && projectiles) {
+      this.shootTimer = 115 + Math.floor(Math.random() * 40);
+      projectiles.push(new Projectile(
+        this.x + this.w / 2,
+        this.y + this.h / 2,
+        player.x + player.w / 2,
+        player.y + player.h / 2,
+        Math.max(8, Math.round(this.damage * 0.75)),
+        "enemy_bolt",
+        { fromEnemy: true }
+      ));
+      if (sound) sound.play("enemy_shoot");
+    }
+  }
+
+  draw(ctx, camX, camY) {
+    const dx = Math.floor(this.x - camX);
+    const dy = Math.floor(this.y - camY);
+    ctx.fillStyle = this.hitFlash > 0 ? "#ffffff" : this.chillTimer > 0 ? "#7de8ff" : this.color;
+    ctx.fillRect(dx + 2, dy + 4, this.w - 4, this.h - 4);
+    ctx.fillStyle = "#221826";
+    ctx.fillRect(dx + 6, dy + 8, this.w - 12, 8);
+    // Glowing telegraph core before firing
+    ctx.fillStyle = this.shootTimer < 24 ? "#ffea47" : "#ff4d6d";
+    ctx.fillRect(dx + this.w / 2 - 4, dy + 10, 8, 5);
+
+    if (this.hp < this.max_hp) {
+      const pct = Math.max(0, this.hp / this.max_hp);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
+      ctx.fillRect(dx - 2, dy - 9, 34, 5);
+      ctx.fillStyle = COLOR_HP;
+      ctx.fillRect(dx - 2, dy - 9, Math.floor(34 * pct), 5);
+    }
+  }
+}
+
+class GuardianBoss extends SlimeEnemy {
+  constructor(x, y, etype = "Mantle", planetTier = 0, name = "Strata Leviathan") {
+    super(x, y, etype, planetTier);
+    this.boss = true;
+    this.name = name;
+    this.w = 48;
+    this.h = 44;
+    this.max_hp = Math.round((etype === "Core" ? 680 : 320) * (1 + planetTier * 0.3));
+    this.hp = this.max_hp;
+    this.damage = Math.round((etype === "Core" ? 52 : 28) * (1 + planetTier * 0.16));
+    this.color = etype === "Core" ? "#ff3366" : "#a84dff";
+    this.volleyTimer = 110;
+    this.xpValue = Math.round(this.max_hp * 1.6);
+  }
+
+  rollDrop(planetName) {
+    if (planetName !== "Earth" && PLANET_DATA[planetName]) {
+      const ore = BLOCK_DATA[PLANET_DATA[planetName].ore_block]?.drop;
+      if (ore) return [ore, 4];
+    }
+    return this.type === "Core" ? ["Core Shard", 2] : ["Diamond", 2];
+  }
+
+  update(world, player, projectiles, sound) {
+    super.update(world, player);
+    if (this.chillTimer > 0) return;
+
+    this.volleyTimer--;
+    const dist = Math.hypot(player.x - this.x, player.y - this.y);
+    if (this.volleyTimer <= 0 && dist < 440 && projectiles) {
+      this.volleyTimer = 110;
+      const cx = this.x + this.w / 2;
+      const cy = this.y + this.h / 2;
+      const baseAng = Math.atan2((player.y + player.h / 2) - cy, (player.x + player.w / 2) - cx);
+      for (const off of [-0.22, 0, 0.22]) {
+        const tx = cx + Math.cos(baseAng + off) * 120;
+        const ty = cy + Math.sin(baseAng + off) * 120;
+        projectiles.push(new Projectile(cx, cy, tx, ty, Math.max(10, Math.round(this.damage * 0.65)), "enemy_bolt", { fromEnemy: true }));
+      }
+      if (sound) sound.play("enemy_shoot");
+    }
+  }
+
+  draw(ctx, camX, camY) {
+    const dx = Math.floor(this.x - camX);
+    const dy = Math.floor(this.y - camY);
+    const rx = (this.w / 2) * this.squash;
+    const ry = (this.h / 2) / this.squash;
+    const cy = dy + this.h - ry;
+
+    ctx.save();
+    ctx.strokeStyle = "#ffd700";
+    ctx.lineWidth = 2.5;
+    ctx.fillStyle = this.hitFlash > 0 ? "#ffffff" : this.chillTimer > 0 ? "#7de8ff" : this.color;
+    ctx.beginPath();
+    ctx.ellipse(dx + this.w / 2, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Crown spikes
+    ctx.fillStyle = "#ffd700";
+    ctx.fillRect(dx + 12, cy - ry - 5, 5, 6);
+    ctx.fillRect(dx + 22, cy - ry - 8, 5, 9);
+    ctx.fillRect(dx + 32, cy - ry - 5, 5, 6);
+
+    const eyeShift = this.facing > 0 ? 4 : -4;
+    ctx.fillStyle = "#ffd700";
+    ctx.fillRect(dx + 14 + eyeShift, cy - 6, 5, 6);
+    ctx.fillRect(dx + 29 + eyeShift, cy - 6, 5, 6);
+    ctx.restore();
+  }
+}
+
 class Projectile {
-  constructor(x, y, tx, ty, damage, ptype = "magic") {
+  constructor(x, y, tx, ty, damage, ptype = "magic", opts = {}) {
     this.x = x;
     this.y = y;
     this.damage = damage;
     this.type = ptype;
-    this.life = 75;
+    this.fromEnemy = !!opts.fromEnemy;
+    this.pierce = !!opts.pierce;
+    this.blastRadius = opts.blastRadius || 0;
+    this.chill = (ptype === "ice");
+    this.hitTargets = new Set();
+    this.life = opts.life || (ptype === "enemy_bolt" ? 110 : 75);
     const ang = Math.atan2(ty - y, tx - x);
-    const speed = (ptype === "dynamite") ? 8.0 : (ptype === "pulse") ? 11.5 : 9.5;
+    const speed = (ptype === "dynamite") ? 8.0 : (ptype === "pulse") ? 13.0 : (ptype === "enemy_bolt") ? 6.2 : 9.5;
     this.vx = Math.cos(ang) * speed;
     this.vy = Math.sin(ang) * speed - ((ptype === "dynamite") ? 2.5 : 0);
   }
 
-  update() {
+  update(enemies = []) {
+    if (this.type === "homing" && !this.fromEnemy && enemies.length > 0) {
+      let best = null;
+      let bestD = 360;
+      for (const e of enemies) {
+        const d = Math.hypot((e.x + e.w / 2) - this.x, (e.y + e.h / 2) - this.y);
+        if (d < bestD) {
+          bestD = d;
+          best = e;
+        }
+      }
+      if (best) {
+        const targetAng = Math.atan2((best.y + best.h / 2) - this.y, (best.x + best.w / 2) - this.x);
+        const speed = Math.hypot(this.vx, this.vy) || 9.5;
+        const curAng = Math.atan2(this.vy, this.vx);
+        let diff = targetAng - curAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const nextAng = curAng + Math.max(-0.14, Math.min(0.14, diff));
+        this.vx = Math.cos(nextAng) * speed;
+        this.vy = Math.sin(nextAng) * speed;
+      }
+    }
+
     this.x += this.vx;
     this.y += this.vy;
     if (this.type === "dynamite") this.vy += 0.22;
@@ -1899,17 +2467,45 @@ class Projectile {
     if (this.type === "dynamite") {
       ctx.fillStyle = "#dc3232";
       ctx.fillRect(px - 4, py - 4, 8, 8);
+      ctx.fillStyle = (this.life % 6 < 3) ? "#ffd700" : "#ff6e19";
+      ctx.fillRect(px - 1, py - 7, 3, 3);
     } else if (this.type === "arrow") {
       ctx.strokeStyle = "#e6c88c";
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(px - this.vx, py - this.vy);
+      ctx.moveTo(px - this.vx * 1.2, py - this.vy * 1.2);
       ctx.lineTo(px, py);
       ctx.stroke();
+    } else if (this.type === "pulse") {
+      ctx.strokeStyle = "#5adcff";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(px - this.vx * 1.3, py - this.vy * 1.3);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px - this.vx * 0.9, py - this.vy * 0.9);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+    } else if (this.type === "enemy_bolt") {
+      ctx.fillStyle = "#ff2e63";
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       ctx.fillStyle = (this.type === "ice") ? "#82e1ff" : (this.type === "homing") ? "#c864ff" : COLOR_CYAN;
       ctx.beginPath();
       ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(px, py, 2, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -1941,6 +2537,19 @@ class Player {
     this.xp_next = 100;
     this.inv = new InventoryManager();
 
+    this.energy = 100;
+    this.max_energy = 100;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.airJumps = 1;
+    this.maxAirJumps = 1;
+    this.dashTimer = 0;
+    this.dashCooldown = 0;
+    this.dashDir = 1;
+    this.afterimages = [];
+    this.jumpHeldLast = false;
+    this.warpCooldown = 0;
+
     this.animTick = 0;
     this.walkPhase = 0.0;
     this.isMoving = false;
@@ -1959,6 +2568,7 @@ class Player {
       this.xp_next = Math.floor(this.xp_next * 1.45);
       this.max_hp += 18;
       this.hp = this.max_hp;
+      this.energy = this.max_energy;
       this.base_damage += 4;
       this.mine_mult += 0.15;
       sound.play("level_up");
@@ -1966,8 +2576,53 @@ class Player {
     }
   }
 
-  update(world, keys, sound) {
+  triggerDash(keys, sound, particles) {
+    if (this.dashCooldown > 0 || this.dashTimer > 0) return false;
+    const cost = this.pClass === "Ranger" ? 25 : 35;
+    if (this.energy < cost) return false;
+
+    this.energy -= cost;
+    if (keys["KeyA"] || keys["ArrowLeft"]) this.dashDir = -1;
+    else if (keys["KeyD"] || keys["ArrowRight"]) this.dashDir = 1;
+    else this.dashDir = this.facingRight ? 1 : -1;
+
+    this.facingRight = this.dashDir > 0;
+    this.dashTimer = 10;
+    this.dashCooldown = 22;
+    this.invulnTimer = Math.max(this.invulnTimer, 12);
+    if (sound) sound.play("dash");
+    if (particles) {
+      for (let i = 0; i < 10; i++) {
+        particles.push(new Particle(
+          this.x + this.w / 2,
+          this.y + this.h / 2,
+          -this.dashDir * (2 + Math.random() * 3),
+          (Math.random() - 0.5) * 2.5,
+          COLOR_CYAN,
+          4,
+          16,
+          0.04
+        ));
+      }
+    }
+    return true;
+  }
+
+  update(world, keys, sound, particles) {
     this.animTick++;
+    if (this.dashCooldown > 0) this.dashCooldown--;
+    if (this.warpCooldown > 0) this.warpCooldown--;
+    if (this.attackCooldown > 0) this.attackCooldown--;
+    if (this.swingAnim > 0) this.swingAnim--;
+
+    const regen = this.pClass === "Mage" ? 0.74 : 0.55;
+    this.energy = Math.min(this.max_energy, this.energy + regen);
+
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      this.afterimages[i].life--;
+      if (this.afterimages[i].life <= 0) this.afterimages.splice(i, 1);
+    }
+
     this.inLava = false;
     const tx = Math.floor((this.x + this.w / 2) / TILE_SIZE);
     const ty = Math.floor((this.y + this.h / 2) / TILE_SIZE);
@@ -1979,55 +2634,103 @@ class Player {
       speedFactor *= 1.45;
     }
 
-    let targetVx = 0;
-    this.isMoving = false;
-    if (keys["KeyA"] || keys["ArrowLeft"]) {
-      targetVx = -this.move_speed * speedFactor;
-      this.facingRight = false;
-      this.isMoving = true;
+    const pGrav = (this.inv.countItem("Gravity Stabilizer") > 0) ? 0.42 : (PLANET_DATA[world.current_planet]?.gravity || 0.42);
+    const jumpHeld = !!(keys["KeyW"] || keys["Space"] || keys["ArrowUp"]);
+
+    if (this.onGround) {
+      this.coyoteTimer = 8;
+      this.airJumps = this.maxAirJumps;
+    } else if (this.coyoteTimer > 0) {
+      this.coyoteTimer--;
     }
-    if (keys["KeyD"] || keys["ArrowRight"]) {
-      targetVx = this.move_speed * speedFactor;
-      this.facingRight = true;
-      this.isMoving = true;
+
+    if (jumpHeld && !this.jumpHeldLast) {
+      this.jumpBufferTimer = 8;
+    } else if (this.jumpBufferTimer > 0) {
+      this.jumpBufferTimer--;
     }
-    this.vx += (targetVx - this.vx) * 0.25;
+
+    if (!jumpHeld && this.jumpHeldLast && this.vy < -3.0 && !this.inLava) {
+      this.vy *= 0.58;
+    }
+    this.jumpHeldLast = jumpHeld;
+
+    if (this.dashTimer > 0) {
+      this.dashTimer--;
+      this.vx = this.dashDir * 11.5;
+      this.vy *= 0.25;
+      this.isMoving = true;
+      this.afterimages.push({ x: this.x, y: this.y, facingRight: this.facingRight, life: 10 });
+    } else {
+      let targetVx = 0;
+      this.isMoving = false;
+      if (keys["KeyA"] || keys["ArrowLeft"]) {
+        targetVx = -this.move_speed * speedFactor;
+        this.facingRight = false;
+        this.isMoving = true;
+      }
+      if (keys["KeyD"] || keys["ArrowRight"]) {
+        targetVx = this.move_speed * speedFactor;
+        this.facingRight = true;
+        this.isMoving = true;
+      }
+      this.vx += (targetVx - this.vx) * 0.26;
+
+      if (this.jumpBufferTimer > 0) {
+        if (this.coyoteTimer > 0) {
+          this.vy = -8.2 * Math.sqrt(pGrav / 0.42);
+          this.coyoteTimer = 0;
+          this.jumpBufferTimer = 0;
+          sound.play("jump");
+        } else if (this.inLava) {
+          this.vy = -3.2;
+          this.jumpBufferTimer = 0;
+        } else if (this.airJumps > 0 && this.energy >= 30) {
+          this.airJumps--;
+          this.energy -= 30;
+          this.vy = -7.8 * Math.sqrt(pGrav / 0.42);
+          this.jumpBufferTimer = 0;
+          sound.play("jump", 0.14);
+          if (particles) {
+            for (let i = 0; i < 8; i++) {
+              particles.push(new Particle(
+                this.x + this.w / 2,
+                this.y + this.h,
+                (Math.random() - 0.5) * 3.5,
+                1.5 + Math.random() * 2,
+                COLOR_CYAN,
+                4,
+                15
+              ));
+            }
+          }
+        }
+      } else if (jumpHeld && this.inLava) {
+        this.vy = -3.2;
+      }
+
+      this.vy += this.inLava ? 0.16 : pGrav;
+      this.vy = Math.min(this.inLava ? 4.2 : 13.0, this.vy);
+    }
 
     if (this.isMoving && this.onGround) this.walkPhase += 0.25;
     else this.walkPhase *= 0.8;
-
-    const pGrav = (this.inv.countItem("Gravity Stabilizer") > 0) ? 0.42 : (PLANET_DATA[world.current_planet]?.gravity || 0.42);
-
-    if (keys["KeyW"] || keys["Space"] || keys["ArrowUp"]) {
-      if (this.onGround) {
-        this.vy = -8.2 * Math.sqrt(pGrav / 0.42);
-        sound.play("jump");
-      } else if (this.inLava) {
-        this.vy = -3.2;
-      }
-    }
-
-    this.vy += this.inLava ? 0.16 : pGrav;
-    this.vy = Math.min(this.inLava ? 4.2 : 13.0, this.vy);
 
     this.x += this.vx;
     this._colX(world);
     this.y += this.vy;
     this._colY(world);
-
-    if (this.attackCooldown > 0) this.attackCooldown--;
-    if (this.swingAnim > 0) this.swingAnim--;
   }
 
   _colX(world) {
     const left = Math.floor(this.x / TILE_SIZE);
-    const right = Math.floor((this.x + this.w) / TILE_SIZE);
+    const right = Math.floor((this.x + this.w - 1) / TILE_SIZE);
     const top = Math.floor(this.y / TILE_SIZE);
     const bottom = Math.floor((this.y + this.h - 1) / TILE_SIZE);
 
     for (let ty = top; ty <= bottom; ty++) {
       for (let tx = left; tx <= right; tx++) {
-        if (![AIR, TORCH, LAVA, LANTERN, NEON_LAMP, WOOD_TABLE, WOOD_CHAIR, PLASMA_SCONCE, LASER_BARRIER].includes(world.getTile(tx, ty))) {
+        if (isTileSolid(world.getTile(tx, ty))) {
           if (this.vx > 0) this.x = tx * TILE_SIZE - this.w;
           else if (this.vx < 0) this.x = (tx + 1) * TILE_SIZE;
           this.vx = 0;
@@ -2041,11 +2744,11 @@ class Player {
     const left = Math.floor(this.x / TILE_SIZE);
     const right = Math.floor((this.x + this.w - 1) / TILE_SIZE);
     const top = Math.floor(this.y / TILE_SIZE);
-    const bottom = Math.floor((this.y + this.h) / TILE_SIZE);
+    const bottom = Math.floor((this.vy < 0 ? (this.y + this.h - 1) : (this.y + this.h)) / TILE_SIZE);
 
     for (let ty = top; ty <= bottom; ty++) {
       for (let tx = left; tx <= right; tx++) {
-        if (![AIR, TORCH, LAVA, LANTERN, NEON_LAMP, WOOD_TABLE, WOOD_CHAIR, PLASMA_SCONCE, LASER_BARRIER].includes(world.getTile(tx, ty))) {
+        if (isTileSolid(world.getTile(tx, ty))) {
           if (this.vy > 0) {
             this.y = ty * TILE_SIZE - this.h;
             this.onGround = true;
@@ -2059,6 +2762,20 @@ class Player {
   }
 
   draw(ctx, camX, camY, atlas) {
+    // Dash afterimages
+    for (const ghost of this.afterimages) {
+      ctx.save();
+      ctx.globalAlpha = (ghost.life / 10) * 0.35;
+      ctx.fillStyle = COLOR_CYAN;
+      ctx.fillRect(Math.floor(ghost.x - camX + 2), Math.floor(ghost.y - camY + 2), this.w - 4, this.h - 4);
+      ctx.restore();
+    }
+
+    ctx.save();
+    if (this.invulnTimer > 0 && this.dashTimer <= 0 && Math.floor(this.invulnTimer / 3) % 2 === 1) {
+      ctx.globalAlpha = 0.55;
+    }
+
     const dx = Math.floor(this.x - camX);
     const dy = Math.floor(this.y - camY);
 
@@ -2077,10 +2794,20 @@ class Player {
     ctx.fillRect(dx + (this.facingRight ? 4 : 10), dy + 24 + bob, 5, 14 + Math.floor(leg2Off));
     ctx.fillRect(dx + (this.facingRight ? 10 : 4), dy + 24 + bob, 5, 14 + Math.floor(leg1Off));
 
+    if (this.inv.armor.boots === "Core Striders") {
+      ctx.fillStyle = "#ff6e19";
+      ctx.fillRect(dx + (this.facingRight ? 4 : 10), dy + 35 + Math.floor(leg2Off + bob), 5, 4);
+      ctx.fillRect(dx + (this.facingRight ? 10 : 4), dy + 35 + Math.floor(leg1Off + bob), 5, 4);
+    }
+
     const torsoY = dy + 10 + Math.floor(bob + breath);
     const chest = this.inv.armor.chest;
     ctx.fillStyle = (chest === "Thermal Suit") ? "#ff6e19" : (chest === "Core Exosuit") ? "#282d3c" : (chest === "Acid-Resistant Suit") ? "#8cd246" : this.color;
     ctx.fillRect(dx + 2, torsoY, 16, 16);
+    if (chest === "Core Exosuit") {
+      ctx.fillStyle = COLOR_CYAN;
+      ctx.fillRect(dx + 7, torsoY + 4, 6, 6);
+    }
 
     const headY = dy + Math.floor(bob + breath);
     ctx.fillStyle = "#ebd2b4";
@@ -2092,6 +2819,8 @@ class Player {
     if (this.inv.armor.helmet === "Iron Helmet") {
       ctx.fillStyle = "#b9bece";
       ctx.fillRect(dx + 2, headY - 2, 16, 8);
+      ctx.fillStyle = "#5adcff";
+      ctx.fillRect(dx + (this.facingRight ? 11 : 3), headY + 2, 6, 2);
     }
 
     const armX = dx + (this.facingRight ? 14 : 2);
@@ -2101,14 +2830,14 @@ class Player {
     ctx.beginPath();
     ctx.moveTo(armX, armY);
 
+    const sel = this.inv.getSelected();
     if (this.swingAnim > 0) {
-      const ang = (this.swingAnim / 10.0) * Math.PI * 0.8;
+      const ang = (this.swingAnim / 10.0) * Math.PI * 0.85;
       const ox = Math.cos(ang) * 22 * (this.facingRight ? 1 : -1);
       const oy = -Math.sin(ang) * 20;
       ctx.lineTo(armX + ox, armY + oy);
       ctx.stroke();
 
-      const sel = this.inv.getSelected();
       if (sel) {
         if (typeof sel.item === "number" || atlas.get("b_" + sel.item)) {
           atlas.draw(ctx, "b_" + sel.item, armX + ox - 12, armY + oy - 12, 24, 24);
@@ -2117,9 +2846,21 @@ class Player {
         }
       }
     } else {
-      ctx.lineTo(armX + (this.facingRight ? 3 : -3), armY + 12);
+      const hx = armX + (this.facingRight ? 4 : -4);
+      const hy = armY + 11;
+      ctx.lineTo(hx, hy);
       ctx.stroke();
+
+      if (sel) {
+        if (typeof sel.item === "number" || atlas.get("b_" + sel.item)) {
+          atlas.draw(ctx, "b_" + sel.item, hx - 7, hy - 7, 14, 14);
+        } else {
+          atlas.draw(ctx, "i_" + sel.item, hx - 9, hy - 10, 18, 18);
+        }
+      }
     }
+
+    ctx.restore();
   }
 }
 // =============================================================================
@@ -2132,14 +2873,8 @@ class AstroStrataEngine {
   constructor() {
     this.canvas = document.getElementById("gameCanvas");
     this.ctx = this.canvas.getContext("2d");
-    // In AstroStrataEngine constructor:
     const isMobileTablet = (('ontouchstart' in window) || navigator.maxTouchPoints > 0);
-    this.dpr = isMobileTablet ? 1.5 : Math.min(window.devicePixelRatio || 1, 2.0);
-    this.canvas.width = Math.floor(SCREEN_WIDTH * this.dpr);
-    this.canvas.height = Math.floor(SCREEN_HEIGHT * this.dpr);
-
-    // Crisp high-DPI scaling for Retina, mobile and desktop displays
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    this.dpr = Math.min(window.devicePixelRatio || 1, isMobileTablet ? 1.5 : 2.0);
     this.canvas.width = Math.floor(SCREEN_WIDTH * this.dpr);
     this.canvas.height = Math.floor(SCREEN_HEIGHT * this.dpr);
 
@@ -2148,9 +2883,21 @@ class AstroStrataEngine {
     this.lighting = new OptimizedLighting();
     this.world = new World(WORLD_WIDTH, WORLD_HEIGHT);
 
+    // Offscreen live minimap buffer (90x56 tiles scaled 2x -> 180x112)
+    this.minimapCanvas = document.createElement("canvas");
+    this.minimapCanvas.width = 90;
+    this.minimapCanvas.height = 56;
+    this.minimapCtx = this.minimapCanvas.getContext("2d");
+    this.minimapTick = 0;
+
     this.state = "MENU";
+    this.controlsReturnState = "MENU";
     this.worldsList = [];
     this.selectedWorldIdx = 0;
+    this.worldScrollOffset = 0;
+    this.deleteConfirmPending = false;
+    this.lastWorldClickIdx = -1;
+    this.lastWorldClickTime = 0;
     this.activeWorldKey = null;
 
     this.inputWorldName = "New Sector";
@@ -2161,18 +2908,37 @@ class AstroStrataEngine {
     this.enemies = [];
     this.projectiles = [];
     this.particles = [];
+    this.slashEffects = [];
+    this.shockwaves = [];
+    this.radarPings = [];
     this.floatTexts = [];
 
     this.cursorItem = null;
     this.selectedInvSlot = null;
     this.camX = 0;
     this.camY = 0;
+    this.screenShake = 0;
+    this.uiTick = 0;
 
     this.craftCategory = "ALL";
+    this.craftOnlyAvailable = false;
     this.searchQuery = "";
     this.searchActive = false;
     this.recipeScrollOffset = 0;
     this.planetScrollOffset = 0;
+    this.craftToastText = "";
+    this.craftToastTimer = 0;
+    this.saveToastTimer = 0;
+    this.showMinimap = true;
+
+    this.completedMissions = [];
+    this.missionToastTitle = "";
+    this.missionToastReward = "";
+    this.missionToastTimer = 0;
+
+    this.mineStreak = 0;
+    this.mineStreakTimer = 0;
+    this.respawnPoint = null;
     this.gameWon = false;
 
     this.keys = {};
@@ -2185,6 +2951,14 @@ class AstroStrataEngine {
     this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
     this.activeTouches = new Map();
 
+    // Precompute deterministic starfield for menu & space skies
+    this.stars = Array.from({ length: 75 }, (_, idx) => ({
+      x: (idx * 173 + 37) % SCREEN_WIDTH,
+      y: (idx * 97 + 29) % 440,
+      r: (idx % 3 === 0) ? 2 : 1,
+      phase: idx * 0.7
+    }));
+
     this.loadSectorIndex();
     this.setupListeners();
   }
@@ -2192,6 +2966,10 @@ class AstroStrataEngine {
   // ===========================================================================
   // SCI-FI UI & RARITY HELPER METHODS
   // ===========================================================================
+
+  _isHovered(x, y, w, h) {
+    return this.mouse.x >= x && this.mouse.x <= x + w && this.mouse.y >= y && this.mouse.y <= y + h;
+  }
 
   _getItemRarity(itemKey) {
     if (itemKey === null || itemKey === undefined) {
@@ -2201,7 +2979,6 @@ class AstroStrataEngine {
     const idata = ITEM_DEFINITIONS[itemKey] || {};
     const bdata = BLOCK_DATA[itemKey] || {};
 
-    // Mythic / Cosmic Tier
     if (
       idata.type === "victory" ||
       name.includes("Singularity") || name.includes("Antimatter") ||
@@ -2211,7 +2988,6 @@ class AstroStrataEngine {
       return { border: "#ff2e93", bg: "rgba(72, 14, 48, 0.82)", glow: "#ff2e93", label: "COSMIC" };
     }
 
-    // Epic / Core & Aetherium Tier
     if (
       idata.type === "rocket" || idata.type === "special" ||
       name.includes("Aetherium") || name.includes("Core") ||
@@ -2221,7 +2997,6 @@ class AstroStrataEngine {
       return { border: "#ffd700", bg: "rgba(64, 48, 12, 0.82)", glow: "#ffd700", label: "EPIC" };
     }
 
-    // Rare / Advanced Planetary Tier
     if (
       name.includes("Diamond") || name.includes("Obsidian") ||
       name.includes("Titanium") || name.includes("Uranium") ||
@@ -2232,7 +3007,6 @@ class AstroStrataEngine {
       return { border: "#b84dff", bg: "rgba(44, 20, 74, 0.82)", glow: "#b84dff", label: "RARE" };
     }
 
-    // Uncommon / Refined Metals & Mid-Tier
     if (
       name.includes("Iron") || name.includes("Gold") ||
       name.includes("Cobalt") || name.includes("Helium") ||
@@ -2243,15 +3017,13 @@ class AstroStrataEngine {
       return { border: "#38b6ff", bg: "rgba(16, 42, 68, 0.82)", glow: "#38b6ff", label: "UNCOMMON" };
     }
 
-    // Common / Basic Blocks & Early Tools
     return { border: "#52607a", bg: "rgba(22, 28, 42, 0.82)", glow: null, label: "COMMON" };
   }
 
-  _drawGlassPanel(x, y, w, h, borderColor = COLOR_GOLD, cut = 10, headerH = 0) {
+  _drawGlassPanel(x, y, w, h, borderColor = COLOR_GOLD, cut = 10, headerH = 0, showBrackets = true) {
     const ctx = this.ctx;
     ctx.save();
 
-    // Chamfered octagon path
     ctx.beginPath();
     ctx.moveTo(x + cut, y);
     ctx.lineTo(x + w - cut, y);
@@ -2263,7 +3035,6 @@ class AstroStrataEngine {
     ctx.lineTo(x, y + cut);
     ctx.closePath();
 
-    // Glassmorphism gradient fill
     const grad = ctx.createLinearGradient(x, y, x, y + h);
     grad.addColorStop(0, "rgba(20, 27, 44, 0.92)");
     grad.addColorStop(0.5, "rgba(12, 16, 28, 0.95)");
@@ -2271,7 +3042,6 @@ class AstroStrataEngine {
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Optional translucent header band
     if (headerH > 0) {
       ctx.save();
       ctx.clip();
@@ -2290,28 +3060,285 @@ class AstroStrataEngine {
       ctx.restore();
     }
 
-    // Outer frame border
     ctx.strokeStyle = borderColor;
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // Specular top highlight line
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x + cut + 2, y + 2);
     ctx.lineTo(x + w - cut - 2, y + 2);
     ctx.stroke();
 
-    // Sci-Fi Corner Brackets
-    ctx.strokeStyle = COLOR_CYAN;
-    ctx.lineWidth = 2;
-    const bLen = Math.min(14, cut + 4);
+    if (showBrackets && cut >= 4) {
+      ctx.strokeStyle = COLOR_CYAN;
+      ctx.lineWidth = 2;
+      const bLen = Math.min(12, cut + 3);
+      ctx.beginPath();
+      ctx.moveTo(x, y + cut + bLen); ctx.lineTo(x, y + cut); ctx.lineTo(x + cut, y); ctx.lineTo(x + cut + bLen, y);
+      ctx.moveTo(x + w, y + h - cut - bLen); ctx.lineTo(x + w, y + h - cut); ctx.lineTo(x + w - cut, y + h); ctx.lineTo(x + w - cut - bLen, y + h);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  _drawButton(x, y, w, h, label, accent = COLOR_GOLD, hovered = false, disabled = false, fontSize = 13) {
+    const ctx = this.ctx;
+    ctx.save();
+    const borderCol = disabled ? "#2d3446" : hovered ? COLOR_WHITE : accent;
+    this._drawGlassPanel(x, y, w, h, borderCol, Math.min(6, Math.floor(h / 4)), 0, false);
+
+    if (hovered && !disabled) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    }
+
+    ctx.fillStyle = disabled ? "#5a637a" : hovered ? COLOR_WHITE : accent;
+    ctx.font = `bold ${fontSize}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+    ctx.restore();
+  }
+
+  _wrapText(text, maxWidth, font = "11px system-ui, -apple-system, sans-serif") {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = font;
+    const words = String(text || "").split(/\s+/);
+    const lines = [];
+    let line = "";
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines.push(line);
+        line = w;
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    ctx.restore();
+    return lines;
+  }
+
+  _drawMenuBackdrop() {
+    const ctx = this.ctx;
+    ctx.save();
+
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, SCREEN_HEIGHT);
+    bgGrad.addColorStop(0, "#080b14");
+    bgGrad.addColorStop(0.55, "#0e1526");
+    bgGrad.addColorStop(1, "#161224");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+    // Subtle sci-fi coordinate grid
+    ctx.strokeStyle = "rgba(90, 220, 255, 0.045)";
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx < SCREEN_WIDTH; gx += 64) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, SCREEN_HEIGHT); ctx.stroke();
+    }
+    for (let gy = 0; gy < SCREEN_HEIGHT; gy += 64) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(SCREEN_WIDTH, gy); ctx.stroke();
+    }
+
+    // Twinkling stars
+    for (const st of this.stars) {
+      const tw = 0.35 + 0.55 * Math.abs(Math.sin(this.uiTick * 0.02 + st.phase));
+      ctx.fillStyle = `rgba(220, 240, 255, ${tw.toFixed(2)})`;
+      ctx.fillRect(st.x, st.y, st.r, st.r);
+    }
+
+    // Glowing stratified planet emblem on backdrop
+    const px = SCREEN_WIDTH * 0.82;
+    const py = SCREEN_HEIGHT * 0.62;
+    const rad = 165;
+    const aura = ctx.createRadialGradient(px, py, rad * 0.4, px, py, rad * 1.45);
+    aura.addColorStop(0, "rgba(90, 220, 255, 0.16)");
+    aura.addColorStop(0.6, "rgba(255, 160, 40, 0.07)");
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.moveTo(x, y + cut + bLen); ctx.lineTo(x, y + cut); ctx.lineTo(x + cut, y); ctx.lineTo(x + cut + bLen, y);
-    ctx.moveTo(x + w, y + h - cut - bLen); ctx.lineTo(x + w, y + h - cut); ctx.lineTo(x + w - cut, y + h); ctx.lineTo(x + w - cut - bLen, y + h);
+    ctx.arc(px, py, rad * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Planetary crust, mantle & inner core rings
+    const rings = [
+      { r: rad, col: "rgba(42, 68, 98, 0.32)" },
+      { r: rad * 0.78, col: "rgba(140, 62, 34, 0.28)" },
+      { r: rad * 0.52, col: "rgba(235, 110, 28, 0.3)" },
+      { r: rad * 0.26, col: "rgba(255, 225, 115, 0.45)" }
+    ];
+    for (const rg of rings) {
+      ctx.fillStyle = rg.col;
+      ctx.beginPath();
+      ctx.arc(px, py, rg.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = "rgba(90, 220, 255, 0.22)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(px, py, rad * 1.25, rad * 0.34, -0.35, 0, Math.PI * 2);
     ctx.stroke();
 
+    ctx.restore();
+  }
+
+  _drawWorldBackground() {
+    const ctx = this.ctx;
+    const pName = this.world.current_planet;
+    const pdata = PLANET_DATA[pName] || PLANET_DATA["Earth"];
+    const baseSky = pdata.sky_color || "#87c3f5";
+
+    ctx.save();
+    if (pName === "Earth") {
+      const g = ctx.createLinearGradient(0, 0, 0, SCREEN_HEIGHT);
+      g.addColorStop(0, "#4e92d4");
+      g.addColorStop(0.6, "#87c3f5");
+      g.addColorStop(1, "#bfe2ff");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+      // Sun & warm atmospheric halo
+      const sunX = 1040 - this.camX * 0.04;
+      const sunY = 120 - this.camY * 0.04;
+      const sg = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 96);
+      sg.addColorStop(0, "rgba(255, 250, 210, 0.95)");
+      sg.addColorStop(0.35, "rgba(255, 225, 130, 0.35)");
+      sg.addColorStop(1, "rgba(255, 225, 130, 0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 96, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const g = ctx.createLinearGradient(0, 0, 0, SCREEN_HEIGHT);
+      g.addColorStop(0, "#080a14");
+      g.addColorStop(1, baseSky);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+      // Twinkling stars in alien sky
+      for (const st of this.stars) {
+        const sx = (st.x - Math.floor(this.camX * 0.06) + SCREEN_WIDTH * 4) % SCREEN_WIDTH;
+        const tw = 0.35 + 0.55 * Math.abs(Math.sin(this.uiTick * 0.025 + st.phase));
+        ctx.fillStyle = `rgba(235, 245, 255, ${tw.toFixed(2)})`;
+        ctx.fillRect(sx, st.y, st.r, st.r);
+      }
+
+      // Distant celestial body
+      const orbX = 980 - this.camX * 0.04;
+      const orbY = 135 - this.camY * 0.04;
+      ctx.fillStyle = "rgba(255, 240, 210, 0.16)";
+      ctx.beginPath();
+      ctx.arc(orbX, orbY, 44, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Parallax mountain silhouette near horizon
+    const horizonBase = CRUST_SURFACE * TILE_SIZE - this.camY + 40;
+    if (horizonBase > -160 && horizonBase < SCREEN_HEIGHT + 160) {
+      ctx.fillStyle = (pName === "Earth") ? "rgba(42, 74, 112, 0.36)" : "rgba(12, 16, 28, 0.45)";
+      ctx.beginPath();
+      ctx.moveTo(0, SCREEN_HEIGHT);
+      for (let sx = 0; sx <= SCREEN_WIDTH + 64; sx += 64) {
+        const wx = sx + this.camX * 0.25;
+        const h = Math.sin(wx * 0.004) * 52 + Math.cos(wx * 0.009) * 28;
+        ctx.lineTo(sx, horizonBase - 65 - h);
+      }
+      ctx.lineTo(SCREEN_WIDTH, SCREEN_HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawMinimap() {
+    if (!this.player || !this.showMinimap) return;
+    const mx = SCREEN_WIDTH - 194;
+    const my = 52;
+    const mw = 180;
+    const mh = 112;
+
+    const pTx = Math.floor((this.player.x + this.player.w / 2) / TILE_SIZE);
+    const pTy = Math.floor((this.player.y + this.player.h / 2) / TILE_SIZE);
+    const startX = Math.max(0, Math.min(this.world.width - 90, pTx - 45));
+    const startY = Math.max(0, Math.min(this.world.height - 56, pTy - 28));
+
+    this.minimapTick++;
+    if (this.minimapTick % 8 === 1) {
+      const mctx = this.minimapCtx;
+      mctx.fillStyle = "#090d16";
+      mctx.fillRect(0, 0, 90, 56);
+      for (let x = 0; x < 90; x++) {
+        const wx = startX + x;
+        const surfY = this.world.getSurfaceY(wx);
+        for (let y = 0; y < 56; y++) {
+          const wy = startY + y;
+          const t = this.world.getTile(wx, wy);
+          if (t === AIR) {
+            mctx.fillStyle = wy > surfY ? "#141926" : "#1d314d";
+          } else {
+            mctx.fillStyle = BLOCK_DATA[t]?.color || "#787880";
+          }
+          mctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+
+    this._drawGlassPanel(mx - 4, my - 4, mw + 8, mh + 8, COLOR_CYAN, 6, 0, false);
+    this.ctx.save();
+    this.ctx.imageSmoothingEnabled = false;
+    this.ctx.drawImage(this.minimapCanvas, mx, my, mw, mh);
+
+    // Draw enemies as red dots
+    this.ctx.fillStyle = COLOR_HP;
+    for (const e of this.enemies) {
+      const ex = Math.floor(e.x / TILE_SIZE) - startX;
+      const ey = Math.floor(e.y / TILE_SIZE) - startY;
+      if (ex >= 0 && ex < 90 && ey >= 0 && ey < 56) {
+        this.ctx.fillRect(mx + ex * 2 - 1, my + ey * 2 - 1, e.boss ? 5 : 3, e.boss ? 5 : 3);
+      }
+    }
+
+    // Draw player marker as bright gold crosshair
+    const px = mx + (pTx - startX) * 2;
+    const py = my + (pTy - startY) * 2;
+    this.ctx.fillStyle = COLOR_GOLD;
+    this.ctx.fillRect(px - 2, py - 2, 4, 4);
+    this.ctx.fillStyle = COLOR_WHITE;
+    this.ctx.fillRect(px - 1, py - 1, 2, 2);
+
+    this.ctx.fillStyle = "rgba(8, 12, 20, 0.78)";
+    this.ctx.fillRect(mx + 2, my + 2, 54, 13);
+    this.ctx.fillStyle = COLOR_CYAN;
+    this.ctx.font = "bold 9px system-ui, -apple-system, sans-serif";
+    this.ctx.fillText("RADAR [M]", mx + 5, my + 11);
+    this.ctx.restore();
+  }
+
+  _drawRadarPings() {
+    if (this.radarPings.length === 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    for (const ping of this.radarPings) {
+      const px = Math.floor(ping.tx * TILE_SIZE + 16 - this.camX);
+      const py = Math.floor(ping.ty * TILE_SIZE + 16 - this.camY);
+      const alpha = Math.max(0, ping.life / ping.maxLife);
+      const r = 8 + ((this.uiTick * 0.6) % 14);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = ping.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = ping.color;
+      ctx.fillRect(px - 3, py - 3, 6, 6);
+    }
     ctx.restore();
   }
 
@@ -2320,11 +3347,9 @@ class AstroStrataEngine {
     const clamped = Math.max(0, Math.min(1, ratio));
     ctx.save();
 
-    // Recessed dark track
     ctx.fillStyle = "rgba(8, 10, 16, 0.9)";
     ctx.fillRect(x, y, w, h);
 
-    // Glowing gradient fill
     const fillW = Math.floor(w * clamped);
     if (fillW > 0) {
       const g = ctx.createLinearGradient(x, y, x, y + h);
@@ -2333,42 +3358,39 @@ class AstroStrataEngine {
       ctx.fillStyle = g;
       ctx.fillRect(x, y, fillW, h);
 
-      // Top gloss strip
       ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
       ctx.fillRect(x, y, fillW, Math.max(2, Math.floor(h * 0.28)));
     }
 
-    // Segment dividers
-    ctx.fillStyle = "rgba(10, 12, 18, 0.75)";
+    ctx.fillStyle = "rgba(10, 12, 18, 0.72)";
     const segW = w / segments;
     for (let i = 1; i < segments; i++) {
       ctx.fillRect(Math.floor(x + i * segW), y, 2, h);
     }
 
-    // Outer metallic border
     ctx.strokeStyle = "rgba(220, 235, 255, 0.75)";
     ctx.lineWidth = 1.2;
     ctx.strokeRect(x, y, w, h);
 
     if (label) {
-      ctx.fillStyle = COLOR_WHITE;
-      ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+      ctx.font = `bold ${h <= 12 ? 9 : 10}px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = "left";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+      ctx.fillText(label, x + 7, y + h - 2);
+      ctx.fillStyle = COLOR_WHITE;
       ctx.fillText(label, x + 6, y + h - 3);
     }
     ctx.restore();
   }
 
-  _drawRaritySlot(x, y, w, h, slotObj, isSelected = false, hotkeyLabel = "") {
+  _drawRaritySlot(x, y, w, h, slotObj, isSelected = false, hotkeyLabel = "", isHovered = false) {
     const ctx = this.ctx;
     const rarity = this._getItemRarity(slotObj ? slotObj.item : null);
     ctx.save();
 
-    // Slot background
-    ctx.fillStyle = isSelected ? "rgba(255, 215, 0, 0.28)" : rarity.bg;
+    ctx.fillStyle = isSelected ? "rgba(255, 215, 0, 0.28)" : isHovered ? "rgba(90, 220, 255, 0.16)" : rarity.bg;
     ctx.fillRect(x, y, w, h);
 
-    // Subtle inner diagonal sheen for non-empty slots
     if (slotObj) {
       const grad = ctx.createLinearGradient(x, y, x + w, y + h);
       grad.addColorStop(0, "rgba(255, 255, 255, 0.12)");
@@ -2377,19 +3399,16 @@ class AstroStrataEngine {
       ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
     }
 
-    // Border
-    ctx.strokeStyle = isSelected ? COLOR_GOLD : rarity.border;
-    ctx.lineWidth = isSelected ? 2.4 : 1.3;
+    ctx.strokeStyle = isSelected ? COLOR_GOLD : isHovered ? COLOR_CYAN : rarity.border;
+    ctx.lineWidth = isSelected ? 2.4 : isHovered ? 1.8 : 1.3;
     ctx.strokeRect(x, y, w, h);
 
-    // Corner rarity ticks on rare+ items
     if (slotObj && rarity.glow) {
       ctx.fillStyle = rarity.border;
       ctx.fillRect(x, y, 4, 2); ctx.fillRect(x, y, 2, 4);
       ctx.fillRect(x + w - 4, y + h - 2, 4, 2); ctx.fillRect(x + w - 2, y + h - 4, 2, 4);
     }
 
-    // Hotkey number badge
     if (hotkeyLabel) {
       ctx.fillStyle = isSelected ? COLOR_GOLD : "rgba(160, 175, 205, 0.65)";
       ctx.font = "bold 9px system-ui, -apple-system, sans-serif";
@@ -2397,7 +3416,6 @@ class AstroStrataEngine {
       ctx.fillText(hotkeyLabel, x + 3, y + 10);
     }
 
-    // Item icon & count
     if (slotObj) {
       const iconSz = Math.min(32, w - 12);
       const off = Math.floor((w - iconSz) / 2);
@@ -2439,6 +3457,15 @@ class AstroStrataEngine {
     return false;
   }
 
+  hasStationPlaced(targetBlock) {
+    for (let x = 0; x < this.world.width; x++) {
+      for (let y = 0; y < this.world.height; y++) {
+        if (this.world.tiles[x][y] === targetBlock) return true;
+      }
+    }
+    return false;
+  }
+
   checkStationOk(reqStation) {
     if (!reqStation || reqStation === "hand") return true;
     const map = {
@@ -2466,6 +3493,7 @@ class AstroStrataEngine {
     if (this.selectedWorldIdx >= this.worldsList.length) {
       this.selectedWorldIdx = Math.max(0, this.worldsList.length - 1);
     }
+    this.worldScrollOffset = Math.max(0, Math.min(this.worldScrollOffset, Math.max(0, this.worldsList.length - 5)));
   }
 
   saveSectorIndex() {
@@ -2478,11 +3506,17 @@ class AstroStrataEngine {
     if (!this.activeWorldKey || !this.player) return;
     const sectorData = {
       id: this.activeWorldKey,
+      gameWon: this.gameWon,
+      completedMissions: this.completedMissions,
+      respawnPoint: this.respawnPoint,
       player: {
         x: this.player.x,
         y: this.player.y,
         hp: this.player.hp,
         max_hp: this.player.max_hp,
+        base_damage: this.player.base_damage,
+        mine_mult: this.player.mine_mult,
+        energy: this.player.energy,
         level: this.player.level,
         xp: this.player.xp,
         xp_next: this.player.xp_next,
@@ -2492,7 +3526,8 @@ class AstroStrataEngine {
       },
       world: {
         tiles: this.world.tiles,
-        planet: this.world.current_planet
+        planet: this.world.current_planet,
+        lootCaches: Array.from(this.world.lootCaches)
       }
     };
 
@@ -2505,9 +3540,50 @@ class AstroStrataEngine {
         entry.level = this.player.level;
         this.saveSectorIndex();
       }
+      this.saveToastTimer = 90;
     } catch (e) {
       console.warn("Storage quota full or disabled:", e);
     }
+  }
+
+  _giveStarterGear(player, chosenClass) {
+    if (chosenClass === "Warrior") {
+      player.inv.addItem("Stone Sword", 1);
+      player.inv.addItem("Wood Pickaxe", 1);
+      player.inv.addItem("Wood Axe", 1);
+      player.inv.addItem(TORCH, 16);
+      player.inv.addItem("Health Potion", 2);
+      player.inv.armor.helmet = "Iron Helmet";
+    } else if (chosenClass === "Mage") {
+      player.inv.addItem("Arcane Flame Wand", 1);
+      player.inv.addItem("Wood Pickaxe", 1);
+      player.inv.addItem("Wood Axe", 1);
+      player.inv.addItem(TORCH, 16);
+      player.inv.addItem("Health Potion", 2);
+    } else if (chosenClass === "Ranger") {
+      player.inv.addItem("Wood Shortbow", 1);
+      player.inv.addItem("Wood Pickaxe", 1);
+      player.inv.addItem("Wood Axe", 1);
+      player.inv.addItem(TORCH, 16);
+      player.inv.addItem("Swiftness Elixir", 1);
+      player.inv.addItem("Health Potion", 1);
+    } else {
+      player.inv.addItem("Stone Pickaxe", 1);
+      player.inv.addItem("Wood Axe", 1);
+      player.inv.addItem("Wood Shovel", 1);
+      player.inv.addItem(TORCH, 24);
+      player.inv.addItem("Dynamite", 3);
+    }
+  }
+
+  _spawnInitialEnemies(planetName, centerX, spawnY) {
+    const pTier = PLANET_DATA[planetName]?.tier || 0;
+    const etype = pTier >= 8 ? "Core" : pTier >= 3 ? "Mantle" : "Crust";
+    const list = [new SlimeEnemy(centerX + 180, spawnY - 20, etype, pTier)];
+    if (pTier >= 1) {
+      list.push(new WispEnemy(centerX - 200, spawnY - 60, etype, pTier));
+    }
+    return list;
   }
 
   loadSectorGame(sectorId) {
@@ -2529,47 +3605,63 @@ class AstroStrataEngine {
       this.world = new World(WORLD_WIDTH, WORLD_HEIGHT);
       this.world.tiles = data.world.tiles;
       this.world.current_planet = data.world.planet || sectorMeta.planet || "Earth";
+      this.world.lootCaches = new Set(Array.isArray(data.world.lootCaches) ? data.world.lootCaches : []);
       if (this.world.recomputeSurfaces) this.world.recomputeSurfaces();
+
       const pData = data.player;
-      this.player = new Player(pData.x || (WORLD_WIDTH / 2) * TILE_SIZE, pData.y || 20 * TILE_SIZE, pData.pClass || sectorMeta.pClass || "Warrior");
-      this.player.hp = pData.hp || this.player.max_hp;
-      this.player.max_hp = pData.max_hp || 150;
+      const pClass = pData.pClass || sectorMeta.pClass || "Warrior";
+      this.player = new Player(pData.x || Math.floor(WORLD_WIDTH / 2) * TILE_SIZE, pData.y || 20 * TILE_SIZE, pClass);
+      this.player.max_hp = pData.max_hp || this.player.max_hp;
+      this.player.hp = (typeof pData.hp === "number" && pData.hp > 0) ? Math.min(this.player.max_hp, pData.hp) : this.player.max_hp;
       this.player.level = pData.level || 1;
       this.player.xp = pData.xp || 0;
       this.player.xp_next = pData.xp_next || 100;
+      const cStats = CLASSES[pClass] || CLASSES["Warrior"];
+      this.player.base_damage = pData.base_damage || (cStats.dmg + (this.player.level - 1) * 4);
+      this.player.mine_mult = pData.mine_mult || (cStats.mine_speed + (this.player.level - 1) * 0.15);
+      this.player.energy = (typeof pData.energy === "number") ? pData.energy : 100;
+
       if (Array.isArray(pData.slots) && pData.slots.length === 30) {
         this.player.inv.slots = pData.slots;
       }
       if (pData.armor && typeof pData.armor === "object") {
         this.player.inv.armor = pData.armor;
       }
+      this.gameWon = !!data.gameWon;
+      this.completedMissions = Array.isArray(data.completedMissions) ? data.completedMissions : [];
+      this.respawnPoint = data.respawnPoint || null;
     } else {
       this.world = new World(WORLD_WIDTH, WORLD_HEIGHT);
       this.world.generate(sectorMeta.planet || "Earth");
 
-      const spawnX = Math.floor(WORLD_WIDTH / 2) * TILE_SIZE;
-      let spawnY = 20 * TILE_SIZE;
-      for (let y = 0; y < WORLD_HEIGHT; y++) {
-        if (this.world.getTile(Math.floor(WORLD_WIDTH / 2), y) !== AIR) {
-          spawnY = Math.max(2, y - 2) * TILE_SIZE;
-          break;
-        }
-      }
+      const spawnTileX = Math.floor(WORLD_WIDTH / 2);
+      const surfY = this.world.getSurfaceY(spawnTileX);
+      const spawnX = spawnTileX * TILE_SIZE;
+      const spawnY = Math.max(2, surfY - 2) * TILE_SIZE;
 
-      this.player = new Player(spawnX, spawnY, sectorMeta.pClass || "Warrior");
-      this.player.inv.addItem("Wood Pickaxe", 1);
-      this.player.inv.addItem("Wood Axe", 1);
-      this.player.inv.addItem("Wood Sword", 1);
-      this.player.inv.addItem(TORCH, 16);
+      const pClass = sectorMeta.pClass || "Warrior";
+      this.player = new Player(spawnX, spawnY, pClass);
+      this._giveStarterGear(this.player, pClass);
+      this.gameWon = false;
+      this.completedMissions = [];
+      this.respawnPoint = null;
     }
 
-    this.enemies = [new SlimeEnemy(this.player.x + 180, this.player.y - 20, "Crust")];
+    this.enemies = this._spawnInitialEnemies(this.world.current_planet, this.player.x, this.player.y);
     this.projectiles = [];
     this.particles = [];
+    this.slashEffects = [];
+    this.shockwaves = [];
+    this.radarPings = [];
     this.floatTexts = [];
+    this.mineStreak = 0;
+    this.mineStreakTimer = 0;
     this.activeWorldKey = sectorId;
     this.selectedInvSlot = null;
     this.lockedTargetTile = null;
+    this.camX = Math.max(0, Math.min(this.player.x - SCREEN_WIDTH / 2, this.world.width * TILE_SIZE - SCREEN_WIDTH));
+    this.camY = Math.max(0, Math.min(this.player.y - SCREEN_HEIGHT / 2, this.world.height * TILE_SIZE - SCREEN_HEIGHT));
+    this.minimapTick = 0;
     this.state = "PLAYING";
     this.sound.play("craft");
     return true;
@@ -2583,25 +3675,25 @@ class AstroStrataEngine {
       this.world = new World(WORLD_WIDTH, WORLD_HEIGHT);
       this.world.generate("Earth");
 
-      const spawnX = Math.floor(WORLD_WIDTH / 2) * TILE_SIZE;
-      let spawnY = 20 * TILE_SIZE;
-      for (let y = 0; y < WORLD_HEIGHT; y++) {
-        if (this.world.getTile(Math.floor(WORLD_WIDTH / 2), y) !== AIR) {
-          spawnY = Math.max(2, y - 2) * TILE_SIZE;
-          break;
-        }
-      }
+      const spawnTileX = Math.floor(WORLD_WIDTH / 2);
+      const surfY = this.world.getSurfaceY(spawnTileX);
+      const spawnX = spawnTileX * TILE_SIZE;
+      const spawnY = Math.max(2, surfY - 2) * TILE_SIZE;
 
       this.player = new Player(spawnX, spawnY, validClass);
-      this.player.inv.addItem("Wood Pickaxe", 1);
-      this.player.inv.addItem("Wood Axe", 1);
-      this.player.inv.addItem("Wood Sword", 1);
-      this.player.inv.addItem(TORCH, 16);
+      this._giveStarterGear(this.player, validClass);
 
-      this.enemies = [new SlimeEnemy(spawnX + 180, spawnY - 20, "Crust")];
+      this.enemies = this._spawnInitialEnemies("Earth", spawnX, spawnY);
       this.projectiles = [];
       this.particles = [];
+      this.slashEffects = [];
+      this.shockwaves = [];
+      this.radarPings = [];
       this.floatTexts = [];
+      this.mineStreak = 0;
+      this.mineStreakTimer = 0;
+      this.completedMissions = [];
+      this.respawnPoint = null;
       this.gameWon = false;
 
       const newSector = {
@@ -2615,8 +3707,13 @@ class AstroStrataEngine {
 
       this.worldsList.push(newSector);
       this.selectedWorldIdx = this.worldsList.length - 1;
+      this.worldScrollOffset = Math.max(0, this.worldsList.length - 5);
       this.activeWorldKey = newSector.id;
       this.selectedInvSlot = null;
+      this.lockedTargetTile = null;
+      this.camX = Math.max(0, Math.min(this.player.x - SCREEN_WIDTH / 2, this.world.width * TILE_SIZE - SCREEN_WIDTH));
+      this.camY = Math.max(0, Math.min(this.player.y - SCREEN_HEIGHT / 2, this.world.height * TILE_SIZE - SCREEN_HEIGHT));
+      this.minimapTick = 0;
       this.saveSectorIndex();
       this.saveCurrentSector();
 
@@ -2634,7 +3731,9 @@ class AstroStrataEngine {
       localStorage.removeItem(SECTOR_DATA_PREFIX + target.id);
     } catch (e) {}
     this.worldsList.splice(this.selectedWorldIdx, 1);
-    this.selectedWorldIdx = Math.max(0, this.selectedWorldIdx - 1);
+    this.selectedWorldIdx = Math.max(0, Math.min(this.selectedWorldIdx, this.worldsList.length - 1));
+    this.worldScrollOffset = Math.max(0, Math.min(this.worldScrollOffset, Math.max(0, this.worldsList.length - 5)));
+    this.deleteConfirmPending = false;
     this.saveSectorIndex();
     this.sound.play("break_stone");
   }
@@ -2644,7 +3743,6 @@ class AstroStrataEngine {
     const pdata = PLANET_DATA[targetPlanet];
     const targetTier = pdata.tier;
 
-    // Check if player possesses a rocket of equal or greater tier
     let maxRocketTier = 0;
     for (let t = 1; t <= 15; t++) {
       if (this.player.inv.countItem(`Tier ${t} Rocket`) > 0) {
@@ -2653,7 +3751,7 @@ class AstroStrataEngine {
     }
 
     if (targetTier > 0 && maxRocketTier < targetTier) {
-      this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 30, `Requires Tier ${targetTier} Rocket (or higher)!`, COLOR_HP));
+      this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 30, `Requires Tier ${targetTier} Rocket!`, COLOR_HP));
       this.sound.play("click");
       return;
     }
@@ -2661,18 +3759,27 @@ class AstroStrataEngine {
     this.sound.play("launch");
     this.world.generate(targetPlanet);
 
-    const spawnX = Math.floor(WORLD_WIDTH / 2) * TILE_SIZE;
-    let spawnY = 20 * TILE_SIZE;
-    for (let y = 0; y < WORLD_HEIGHT; y++) {
-      if (this.world.getTile(Math.floor(WORLD_WIDTH / 2), y) !== AIR) {
-        spawnY = Math.max(2, y - 2) * TILE_SIZE;
-        break;
-      }
-    }
+    const spawnTileX = Math.floor(WORLD_WIDTH / 2);
+    const surfY = this.world.getSurfaceY(spawnTileX);
+    const spawnX = spawnTileX * TILE_SIZE;
+    const spawnY = Math.max(2, surfY - 2) * TILE_SIZE;
 
     this.player.x = spawnX;
     this.player.y = spawnY;
-    this.world.setTile(Math.floor(WORLD_WIDTH / 2) - 2, Math.floor(spawnY / TILE_SIZE) + 2, LAUNCHPAD);
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.world.setTile(spawnTileX - 2, surfY - 1, LAUNCHPAD);
+
+    this.enemies = this._spawnInitialEnemies(targetPlanet, spawnX, spawnY);
+    this.projectiles = [];
+    this.particles = [];
+    this.slashEffects = [];
+    this.shockwaves = [new Shockwave(spawnX + 10, spawnY + 20, 120, COLOR_CYAN, 26)];
+    this.radarPings = [];
+    this.lockedTargetTile = null;
+    this.minimapTick = 0;
+    this.camX = Math.max(0, Math.min(this.player.x - SCREEN_WIDTH / 2, this.world.width * TILE_SIZE - SCREEN_WIDTH));
+    this.camY = Math.max(0, Math.min(this.player.y - SCREEN_HEIGHT / 2, this.world.height * TILE_SIZE - SCREEN_HEIGHT));
 
     this.state = "PLAYING";
     this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 40, `TOUCHDOWN: ${pdata.name.toUpperCase()}!`, COLOR_CYAN, 90));
@@ -2681,46 +3788,87 @@ class AstroStrataEngine {
 
   respawnPlayer() {
     this.player.hp = this.player.max_hp;
+    this.player.energy = this.player.max_energy;
     this.player.vx = 0;
     this.player.vy = 0;
-    this.player.invulnTimer = 60;
+    this.player.invulnTimer = 75;
 
-    const spawnTileX = Math.floor(WORLD_WIDTH / 2);
-    let spawnTileY = 20;
-
-    for (let y = 0; y < WORLD_HEIGHT; y++) {
-      const t = this.world.getTile(spawnTileX, y);
-      if (t !== AIR && t !== LAVA) {
-        spawnTileY = Math.max(2, y - 2);
-        break;
-      }
+    if (this.respawnPoint && this.respawnPoint.planet === this.world.current_planet) {
+      this.player.x = this.respawnPoint.x;
+      this.player.y = this.respawnPoint.y;
+    } else {
+      const spawnTileX = Math.floor(WORLD_WIDTH / 2);
+      const surfY = this.world.getSurfaceY(spawnTileX);
+      const spawnTileY = Math.max(2, surfY - 2);
+      this.player.x = spawnTileX * TILE_SIZE;
+      this.player.y = spawnTileY * TILE_SIZE;
     }
 
-    this.player.x = spawnTileX * TILE_SIZE;
-    this.player.y = spawnTileY * TILE_SIZE;
     this.camX = Math.max(0, Math.min(this.player.x - SCREEN_WIDTH / 2, this.world.width * TILE_SIZE - SCREEN_WIDTH));
     this.camY = Math.max(0, Math.min(this.player.y - SCREEN_HEIGHT / 2, this.world.height * TILE_SIZE - SCREEN_HEIGHT));
     this.lockedTargetTile = null;
 
     this.sound.play("warp");
+    this.shockwaves.push(new Shockwave(this.player.x + 10, this.player.y + 20, 90, COLOR_GOLD, 22));
     this.floatTexts.push(new FloatingText(this.player.x + 10, this.player.y - 20, "SECTOR RESPAWN", COLOR_GOLD, 80));
   }
 
   lootChest(gx, gy) {
-    this.sound.play("craft");
-    const lootPool = [
-      [TORCH, 6],
-      ["Coal", 5],
-      ["Iron Ingot", 2],
-      ["Health Potion", 1],
-      [PLANKS, 8],
-      ["Dynamite", 1],
-      ["Gold Ingot", 1],
-      ["Cobalt Ore", 3],
-      ["Amethyst", 2]
-    ];
+    const key = `${gx},${gy}`;
+    if (!this.world.lootCaches.has(key)) {
+      this.respawnPoint = {
+        x: gx * TILE_SIZE + 6,
+        y: (gy - 1) * TILE_SIZE,
+        planet: this.world.current_planet
+      };
+      this.sound.play("warp");
+      this.shockwaves.push(new Shockwave(gx * TILE_SIZE + 16, gy * TILE_SIZE + 16, 70, COLOR_CYAN, 20));
+      this.floatTexts.push(new FloatingText(gx * TILE_SIZE, gy * TILE_SIZE - 12, "RESPAWN POINT SET!", COLOR_CYAN, 75));
+      this.saveCurrentSector();
+      return;
+    }
+
+    const pTier = PLANET_DATA[this.world.current_planet]?.tier || 0;
+    const lootPool = pTier > 0
+      ? [
+          [TORCH, 8],
+          ["Health Potion", 2],
+          ["Hyper-Shield Flask", 1],
+          ["Titanium Ingot", 3],
+          ["Micro Circuit", 2],
+          ["Uranium Fuel Rod", 1],
+          ["Dynamite", 2]
+        ]
+      : (gy > UPPER_MANTLE_BOTTOM)
+      ? [
+          ["Diamond", 2],
+          ["Obsidian", 5],
+          ["Hyper-Shield Flask", 1],
+          ["Amethyst", 4],
+          ["Gold Ingot", 3],
+          ["Dynamite", 3]
+        ]
+      : [
+          [TORCH, 8],
+          ["Coal", 6],
+          ["Iron Ingot", 3],
+          ["Health Potion", 2],
+          [PLANKS, 10],
+          ["Dynamite", 2],
+          ["Gold Ingot", 2],
+          ["Cobalt Ore", 3],
+          ["Amethyst", 2]
+        ];
+
     const reward = lootPool[Math.floor(Math.random() * lootPool.length)];
-    this.player.inv.addItem(reward[0], reward[1]);
+    if (!this.player.inv.addItem(reward[0], reward[1])) {
+      this.floatTexts.push(new FloatingText(gx * TILE_SIZE, gy * TILE_SIZE - 10, "INVENTORY FULL!", COLOR_HP, 60));
+      this.sound.play("click");
+      return;
+    }
+
+    this.sound.play("craft");
+    this.world.lootCaches.delete(key);
     const rName = BLOCK_DATA[reward[0]]?.name || reward[0];
     this.floatTexts.push(new FloatingText(gx * TILE_SIZE, gy * TILE_SIZE, `Looted: ${rName} x${reward[1]}`, COLOR_GOLD, 75));
     this.world.setTile(gx, gy, AIR);
@@ -2730,23 +3878,152 @@ class AstroStrataEngine {
     const px = Math.floor((this.player.x + this.player.w / 2) / TILE_SIZE);
     const py = Math.floor((this.player.y + this.player.h / 2) / TILE_SIZE);
     let count = 0;
+    this.radarPings = [];
     this.sound.play("radar");
+    this.shockwaves.push(new Shockwave(this.player.x + 10, this.player.y + 20, 220, COLOR_CYAN, 24));
 
-    for (let dx = -14; dx <= 14; dx++) {
-      for (let dy = -14; dy <= 14; dy++) {
-        const t = this.world.getTile(px + dx, py + dy);
+    for (let dx = -16; dx <= 16; dx++) {
+      for (let dy = -16; dy <= 16; dy++) {
+        const tx = px + dx;
+        const ty = py + dy;
+        if (tx < 0 || tx >= this.world.width || ty < 0 || ty >= this.world.height) continue;
+        const t = this.world.getTile(tx, ty);
         if (BLOCK_DATA[t]?.name?.includes("Ore") || BLOCK_DATA[t]?.name?.includes("Crystal") || BLOCK_DATA[t]?.name?.includes("Geode")) {
           count++;
-          this.particles.push(new Particle((px + dx) * TILE_SIZE + 16, (py + dy) * TILE_SIZE + 16, 0, 0, BLOCK_DATA[t].color, 4, 30));
+          this.radarPings.push({ tx, ty, color: BLOCK_DATA[t].color, life: 150, maxLife: 150 });
         }
       }
     }
-    this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 25, `Sonar: ${count} Ores Located`, COLOR_CYAN, 60));
+    this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 25, `Sonar: ${count} Ores Located`, COLOR_CYAN, 65));
+  }
+
+  quickPlaceTorch() {
+    if (!this.player) return false;
+    const lightItem = this.player.inv.countItem(TORCH) > 0 ? TORCH
+      : this.player.inv.countItem(NEON_LAMP) > 0 ? NEON_LAMP
+      : this.player.inv.countItem(LANTERN) > 0 ? LANTERN : null;
+
+    if (!lightItem) {
+      this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 18, "No Torches / Lamps!", COLOR_HP, 45));
+      this.sound.play("click");
+      return false;
+    }
+
+    const aim = this.getAimTarget();
+    let tx = Math.floor((this.player.x + this.player.w / 2) / TILE_SIZE);
+    let ty = Math.floor((this.player.y + this.player.h / 2) / TILE_SIZE);
+    if (aim && aim.tx >= 0 && aim.tx < this.world.width && aim.ty >= 0 && aim.ty < this.world.height) {
+      const dist = Math.hypot((aim.tx * TILE_SIZE + 16) - (this.player.x + this.player.w / 2), (aim.ty * TILE_SIZE + 16) - (this.player.y + this.player.h / 2));
+      if (dist <= 185 && this.world.getTile(aim.tx, aim.ty) === AIR) {
+        tx = aim.tx;
+        ty = aim.ty;
+      }
+    }
+
+    if (this.world.getTile(tx, ty) === AIR) {
+      this.world.setTile(tx, ty, lightItem);
+      this.player.inv.removeItem(lightItem, 1);
+      this.sound.play("place");
+      return true;
+    }
+    return false;
+  }
+
+  useConsumableItem(itemName) {
+    const idata = ITEM_DEFINITIONS[itemName];
+    if (!idata || idata.type !== "consumable") return false;
+    if (this.player.inv.countItem(itemName) <= 0) return false;
+
+    if (idata.heal) {
+      if (this.player.hp >= this.player.max_hp) {
+        this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 15, "HP FULL!", COLOR_CYAN, 35));
+        return false;
+      }
+      this.player.inv.removeItem(itemName, 1);
+      this.player.hp = Math.min(this.player.max_hp, this.player.hp + idata.heal);
+      this.sound.play("potion");
+      this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 12, `+${idata.heal} HP`, COLOR_EXP, 50));
+      return true;
+    }
+    if (idata.buff === "speed") {
+      this.player.inv.removeItem(itemName, 1);
+      this.player.speedBuffTimer = 60 * 30;
+      this.sound.play("potion");
+      this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 12, "SPEED BOOST (30s)!", COLOR_GOLD, 60));
+      return true;
+    }
+    return false;
+  }
+
+  getActiveMission() {
+    for (const m of MISSIONS) {
+      if (!this.completedMissions.includes(m.id)) return m;
+    }
+    return null;
+  }
+
+  checkMissions() {
+    if (!this.player) return;
+    const m = this.getActiveMission();
+    if (!m) return;
+    if (m.check(this)) {
+      this.completedMissions.push(m.id);
+      this.player.addXp(m.xp, this.floatTexts, this.sound);
+      if (m.rewardItem && m.rewardCount > 0) {
+        this.player.inv.addItem(m.rewardItem, m.rewardCount);
+      }
+      this.missionToastTitle = m.title;
+      this.missionToastReward = m.rewardText;
+      this.missionToastTimer = 180;
+      this.sound.play("mission");
+      this.saveCurrentSector();
+    }
   }
 
   // ===========================================================================
   // COMBAT & EXCAVATION DYNAMICS
   // ===========================================================================
+
+  _damageEnemy(e, idx, rawDmg, knockDir, isChill = false, isCrit = false) {
+    e.hp -= rawDmg;
+    e.hitFlash = 7;
+    if (isChill) e.chillTimer = 150;
+    const kbMult = this.player.pClass === "Warrior" ? 1.2 : 1.0;
+    e.vx = knockDir * (e.boss ? 2.4 : 5.2) * kbMult;
+    e.vy = e.boss ? -1.8 : -3.6;
+
+    this.sound.play(isCrit ? "crit" : "hurt", 0.07);
+    this.screenShake = Math.max(this.screenShake, isCrit ? 4.5 : 2.5);
+    this.floatTexts.push(new FloatingText(
+      e.x + e.w / 2,
+      e.y - 12,
+      isCrit ? `CRIT! -${rawDmg}` : `-${rawDmg}`,
+      isCrit ? COLOR_GOLD : COLOR_HP,
+      45
+    ));
+
+    for (let p = 0; p < (isCrit ? 10 : 6); p++) {
+      this.particles.push(new Particle(e.x + e.w / 2, e.y + e.h / 2, (Math.random() - 0.5) * 4.5, -1 - Math.random() * 2.5, isCrit ? COLOR_GOLD : e.color, 4, 18));
+    }
+
+    if (e.hp <= 0) {
+      this.player.addXp(e.xpValue || e.max_hp, this.floatTexts, this.sound);
+      const drop = e.rollDrop ? e.rollDrop(this.world.current_planet) : null;
+      if (drop) {
+        if (this.player.inv.addItem(drop[0], drop[1])) {
+          const dName = BLOCK_DATA[drop[0]]?.name || drop[0];
+          this.floatTexts.push(new FloatingText(e.x + e.w / 2, e.y - 42, `+${dName} x${drop[1]}`, COLOR_CYAN, 60));
+        } else {
+          this.floatTexts.push(new FloatingText(e.x + e.w / 2, e.y - 42, "INVENTORY FULL!", COLOR_HP, 55));
+        }
+      }
+      this.floatTexts.push(new FloatingText(e.x + e.w / 2, e.y - 26, e.boss ? "BOSS DEFEATED!" : "SLAIN!", COLOR_GOLD, 60));
+      if (e.boss) {
+        this.shockwaves.push(new Shockwave(e.x + e.w / 2, e.y + e.h / 2, 140, COLOR_GOLD, 28));
+      }
+      this.enemies.splice(idx, 1);
+    }
+  }
 
   performPlayerAttack(targetWorldX, targetWorldY) {
     if (!this.player || this.player.attackCooldown > 0) return false;
@@ -2760,23 +4037,41 @@ class AstroStrataEngine {
       this.player.facingRight = targetWorldX > pxCenter;
     }
 
+    const critChance = (this.player.pClass === "Ranger" ? 0.25 : 0.1) + (idata.critBonus || 0);
+    const critMult = this.player.pClass === "Warrior" ? 1.65 : 1.5;
+
     if (idata.type === "ranged" || idata.type === "magic") {
-      this.player.attackCooldown = 18;
+      this.player.attackCooldown = idata.cooldown || 18;
       this.player.swingAnim = 8;
-      const ptype = idata.type === "ranged" ? "arrow" : "magic";
-      const dmg = Math.round((this.player.base_damage / 2) + (idata.dmg || 12));
-      this.projectiles.push(new Projectile(pxCenter, pyCenter, targetWorldX, targetWorldY, dmg, ptype));
-      this.sound.play(ptype === "arrow" ? "jump" : "mine_glass");
+      const ptype = idata.projType || (idata.type === "ranged" ? "arrow" : "magic");
+      const classMagicMult = (idata.type === "magic" && this.player.pClass === "Mage") ? 1.2 : 1.0;
+      const isCrit = Math.random() < critChance;
+      const baseShot = ((this.player.base_damage / 2) + (idata.dmg || 12)) * classMagicMult;
+      const dmg = Math.round(baseShot * (isCrit ? critMult : 1.0));
+      this.projectiles.push(new Projectile(pxCenter, pyCenter, targetWorldX, targetWorldY, dmg, ptype, {
+        pierce: !!idata.pierce,
+        blastRadius: idata.blastRadius || 0
+      }));
+      this.sound.play(ptype === "arrow" ? "jump" : ptype === "ice" ? "ice" : "mine_glass", 0.06);
       return true;
     }
 
-    this.player.attackCooldown = 14;
+    this.player.attackCooldown = idata.cooldown || 14;
     this.player.swingAnim = 10;
 
-    let hitAny = false;
     const reach = idata.reach || 75;
     const baseDmg = this.player.base_damage + (idata.dmg || (idata.tool_type ? 4 : 0));
+    const slashAng = Math.atan2(targetWorldY - pyCenter, targetWorldX - pxCenter);
 
+    if (idata.type === "weapon" || idata.slashWave) {
+      const slashCol = idata.slashWave ? "#00f7ff" : idata.blastRadius ? "#ff6e19" : COLOR_GOLD;
+      this.slashEffects.push(new SlashArc(pxCenter, pyCenter, slashAng, Math.min(reach * 0.72, 62), slashCol, 11));
+    }
+    if (idata.slashWave) {
+      this.projectiles.push(new Projectile(pxCenter, pyCenter, targetWorldX, targetWorldY, Math.round(baseDmg * 0.75), "pulse", { pierce: true, life: 42 }));
+    }
+
+    let hitAny = false;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       const exCenter = e.x + e.w / 2;
@@ -2785,22 +4080,19 @@ class AstroStrataEngine {
 
       if (dist <= reach) {
         hitAny = true;
-        const totalDmg = Math.round(baseDmg + (Math.random() * 4 - 2));
-        e.hp -= totalDmg;
+        const isCrit = Math.random() < critChance;
+        const totalDmg = Math.round((baseDmg + (Math.random() * 4 - 2)) * (isCrit ? critMult : 1.0));
+        this._damageEnemy(e, i, totalDmg, this.player.facingRight ? 1 : -1, false, isCrit);
+      }
+    }
 
-        e.vx = (this.player.facingRight ? 1 : -1) * 5.5;
-        e.vy = -3.8;
-        this.sound.play("hurt");
-        this.floatTexts.push(new FloatingText(e.x + e.w / 2, e.y - 12, `-${totalDmg}`, COLOR_HP, 45));
-
-        for (let p = 0; p < 6; p++) {
-          this.particles.push(new Particle(exCenter, eyCenter, (Math.random() - 0.5) * 4, -1 - Math.random() * 2, e.color, 4, 18));
-        }
-
-        if (e.hp <= 0) {
-          this.player.addXp(e.max_hp, this.floatTexts, this.sound);
-          this.floatTexts.push(new FloatingText(e.x + e.w / 2, e.y - 28, "SLAIN!", COLOR_GOLD, 60));
-          this.enemies.splice(i, 1);
+    if (hitAny && idata.blastRadius) {
+      this.shockwaves.push(new Shockwave(pxCenter, pyCenter, idata.blastRadius, COLOR_HEAT, 18));
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        const d = Math.hypot((e.x + e.w / 2) - pxCenter, (e.y + e.h / 2) - pyCenter);
+        if (d <= idata.blastRadius) {
+          this._damageEnemy(e, i, Math.round(baseDmg * 0.45), this.player.facingRight ? 1 : -1, false, false);
         }
       }
     }
@@ -2837,6 +4129,8 @@ class AstroStrataEngine {
 
     const tgx = target.tx;
     const tgy = target.ty;
+    if (tgx < 0 || tgx >= this.world.width || tgy < 0 || tgy >= this.world.height) return;
+
     const maxReach = (this.player.inv.countItem("Magnetosphere Ring") > 0) ? 245 : 180;
     const pDist = Math.hypot((tgx * TILE_SIZE + 16) - (this.player.x + this.player.w / 2), (tgy * TILE_SIZE + 16) - (this.player.y + this.player.h / 2));
     if (pDist > maxReach) return;
@@ -2856,8 +4150,9 @@ class AstroStrataEngine {
       return;
     }
 
+    const comboMult = 1 + Math.min(0.25, this.mineStreak * 0.05);
     const hardness = BLOCK_DATA[t].hardness || 1.0;
-    const progressInc = (1.0 / 60.0) * this.player.mine_mult * evalMine.effMult;
+    const progressInc = (1.0 / 60.0) * this.player.mine_mult * evalMine.effMult * comboMult;
     const cur = (this.world.damage_map.get(key) || 0.0) + progressInc;
     this.world.damage_map.set(key, cur);
 
@@ -2865,23 +4160,36 @@ class AstroStrataEngine {
     this.soundTimer++;
 
     if (this.soundTimer % 10 === 0) {
-      this.sound.play(`mine_${getBlockMaterial(t)}`);
+      this.sound.play(`mine_${getBlockMaterial(t)}`, 0.08);
       this.particles.push(new Particle(tgx * TILE_SIZE + 16, tgy * TILE_SIZE + 16, (Math.random() - 0.5) * 3, -1 - Math.random() * 2, BLOCK_DATA[t].color, 4, 18));
     }
 
     if (cur >= hardness) {
-      this.sound.play(`break_${getBlockMaterial(t)}`);
+      this.sound.play(`break_${getBlockMaterial(t)}`, 0.08);
+      this.mineStreak = Math.min(5, this.mineStreak + 1);
+      this.mineStreakTimer = 150;
+      this.screenShake = Math.max(this.screenShake, 1.8);
+
       const sel = this.player.inv.getSelected();
       const idata = sel ? (ITEM_DEFINITIONS[sel.item] || {}) : {};
       const xpMult = (this.player.inv.countItem("Magnetosphere Ring") > 0) ? 1.25 : 1.0;
 
       const harvestTile = (hx, hy) => {
+        if (hx < 0 || hx >= this.world.width || hy < 0 || hy >= this.world.height) return;
         const ht = this.world.getTile(hx, hy);
         if (ht === AIR || ht === LAVA || !BLOCK_DATA[ht]) return;
         const hEval = evaluateMiningInteraction(this.player, ht);
         if (!hEval.canDamage) return;
         if (hEval.canDrop && BLOCK_DATA[ht].drop) {
-          this.player.inv.addItem(BLOCK_DATA[ht].drop, 1);
+          let qty = 1;
+          if (this.player.pClass === "Miner" && BLOCK_DATA[ht].xp && Math.random() < 0.18) {
+            qty = 2;
+            this.sound.play("bonus");
+            this.floatTexts.push(new FloatingText(hx * TILE_SIZE, hy * TILE_SIZE - 16, "BONUS ORE!", COLOR_GOLD, 50));
+          }
+          if (!this.player.inv.addItem(BLOCK_DATA[ht].drop, qty)) {
+            this.floatTexts.push(new FloatingText(hx * TILE_SIZE, hy * TILE_SIZE - 14, "INVENTORY FULL!", COLOR_HP, 45));
+          }
           this.player.addXp(Math.round((BLOCK_DATA[ht].xp || 4) * xpMult), this.floatTexts, this.sound);
         }
         this.world.setTile(hx, hy, AIR);
@@ -2891,16 +4199,13 @@ class AstroStrataEngine {
         }
       };
 
-      // 3x3 AOE Mining (Seismic Maul & Aetherium Excavator)
       if (idata.aoe) {
         for (let dx = -idata.aoe; dx <= idata.aoe; dx++) {
           for (let dy = -idata.aoe; dy <= idata.aoe; dy++) {
             harvestTile(tgx + dx, tgy + dy);
           }
         }
-      }
-      // Vein-Miner Chain Harvesting (Plasma Vein-Cutter)
-      else if (idata.veinMiner && BLOCK_DATA[t].xp) {
+      } else if (idata.veinMiner && BLOCK_DATA[t].xp) {
         const targetId = t;
         const queue = [[tgx, tgy]];
         const visited = new Set([`${tgx},${tgy}`]);
@@ -2910,6 +4215,7 @@ class AstroStrataEngine {
           harvestTile(cx, cy);
           minedCount++;
           for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+            if (nx < 0 || nx >= this.world.width || ny < 0 || ny >= this.world.height) continue;
             const k = `${nx},${ny}`;
             if (!visited.has(k) && this.world.getTile(nx, ny) === targetId) {
               visited.add(k);
@@ -2921,6 +4227,35 @@ class AstroStrataEngine {
         harvestTile(tgx, tgy);
       }
     }
+  }
+
+  getActiveHazardStatus() {
+    if (!this.player) return null;
+    const pTy = Math.floor(this.player.y / TILE_SIZE);
+    const chest = this.player.inv.armor.chest;
+    const hasExosuit = (chest === "Core Exosuit");
+    const hasAcidSuit = (chest === "Acid-Resistant Suit") || hasExosuit;
+    const hasThermal = (chest === "Thermal Suit") || hasAcidSuit;
+    const hasOxygen = (this.player.inv.countItem("Oxygen Tank") > 0) || hasExosuit;
+
+    if (this.world.current_planet !== "Earth") {
+      const haz = PLANET_DATA[this.world.current_planet]?.hazard || "";
+      let safe = true;
+      if (haz.includes("Vacuum") && !hasOxygen) safe = false;
+      else if ((haz.includes("Acid") || haz.includes("Toxic")) && !hasAcidSuit) safe = false;
+      else if ((haz.includes("Radiation") || haz.includes("Volcanic") || haz.includes("Flares")) && !hasThermal) safe = false;
+      else if ((haz.includes("Cold") || haz.includes("Cryo") || haz.includes("Freeze")) && !hasThermal) safe = false;
+      else if (haz.includes("Crush") && !hasExosuit) safe = false;
+      return { label: haz, safe };
+    }
+
+    if (pTy >= OUTER_CORE_BOTTOM) {
+      return { label: "330 GPa Crush", safe: hasExosuit };
+    }
+    if (pTy >= UPPER_MANTLE_BOTTOM) {
+      return { label: "Mantle Heat", safe: hasThermal };
+    }
+    return null;
   }
 
   processEnvironmentalHazards() {
@@ -2945,6 +4280,9 @@ class AstroStrataEngine {
       } else if ((haz.includes("Radiation") || haz.includes("Volcanic") || haz.includes("Flares")) && !hasThermal && Math.random() < 0.08) {
         this.player.hp -= 1.8;
         this.floatTexts.push(new FloatingText(this.player.x, this.player.y, "THERMAL RADIATION!", COLOR_HEAT));
+      } else if ((haz.includes("Cold") || haz.includes("Cryo") || haz.includes("Freeze")) && !hasThermal && Math.random() < 0.08) {
+        this.player.hp -= 1.4;
+        this.floatTexts.push(new FloatingText(this.player.x, this.player.y, "CRYOGENIC FREEZE!", COLOR_CYAN));
       } else if (haz.includes("Crush") && !hasExosuit && Math.random() < 0.1) {
         this.player.hp -= 3.5;
         this.floatTexts.push(new FloatingText(this.player.x, this.player.y, "GRAVITY CRUSH!", COLOR_PRESSURE));
@@ -2975,16 +4313,29 @@ class AstroStrataEngine {
   // RECIPE FILTERING
   // ===========================================================================
 
+  isRecipeCraftable(rec) {
+    if (!this.player) return false;
+    const reqStation = rec.station || "hand";
+    if (!this.checkStationOk(reqStation)) return false;
+    if (!this.player.inv.canCraftRecipe(rec.req, rec.result)) return false;
+    for (const [rk, ramt] of Object.entries(rec.req)) {
+      if (this.player.inv.countItem(rk) < ramt) return false;
+    }
+    return true;
+  }
+
   getFilteredRecipes() {
     return RECIPES.filter((r) => {
       const resName = BLOCK_DATA[r.result]?.name || String(r.result);
       if (this.searchQuery.trim() && !resName.toLowerCase().includes(this.searchQuery.toLowerCase())) return false;
+      if (this.craftOnlyAvailable && !this.isRecipeCraftable(r)) return false;
       if (this.craftCategory !== "ALL") {
         const idata = ITEM_DEFINITIONS[r.result] || {};
         if (this.craftCategory === "TOOLS" && !["tool", "scanner", "explosive", "accessory", "special"].includes(idata.type)) return false;
         if (this.craftCategory === "WEAPONS" && !["weapon", "ranged", "magic"].includes(idata.type)) return false;
         if (this.craftCategory === "ARMOR" && idata.type !== "armor") return false;
         if (this.craftCategory === "ROCKETS" && idata.type !== "rocket") return false;
+        if (this.craftCategory === "TECH" && !["material", "consumable", "victory"].includes(idata.type)) return false;
         if (this.craftCategory === "BLOCKS" && typeof r.result !== "number") return false;
       }
       return true;
@@ -2998,6 +4349,10 @@ class AstroStrataEngine {
   setupListeners() {
     window.addEventListener("keydown", (e) => {
       this.keys[e.code] = true;
+
+      if (this.state === "PLAYING" && ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+        e.preventDefault();
+      }
 
       if (this.state === "CREATE_WORLD" && this.nameInputActive) {
         if (e.key === "Enter") this.nameInputActive = false;
@@ -3021,6 +4376,7 @@ class AstroStrataEngine {
       if (e.code === "KeyE" || e.code === "KeyI" || e.code === "Tab") {
         if (e.code === "Tab") e.preventDefault();
         if (this.state === "PLAYING") {
+          this.mouse.down = false;
           this.state = "INVENTORY";
           this.sound.play("click");
         } else if (this.state === "INVENTORY") {
@@ -3029,6 +4385,7 @@ class AstroStrataEngine {
             this.cursorItem = null;
           }
           this.selectedInvSlot = null;
+          this.searchActive = false;
           this.state = "PLAYING";
           this.sound.play("click");
         }
@@ -3041,9 +4398,14 @@ class AstroStrataEngine {
             this.cursorItem = null;
           }
           this.selectedInvSlot = null;
+          this.searchActive = false;
           this.state = "PLAYING";
           this.sound.play("click");
+        } else if (this.state === "CONTROLS") {
+          this.state = this.controlsReturnState || "MENU";
+          this.sound.play("click");
         } else if (this.state === "PLAYING") {
+          this.mouse.down = false;
           this.state = "PAUSE";
           this.sound.play("click");
         } else if (this.state === "PAUSE") {
@@ -3052,26 +4414,44 @@ class AstroStrataEngine {
         }
       }
 
-      if (e.code === "KeyH" && this.state === "PLAYING") {
-        if (this.player.inv.countItem("Health Potion") > 0) {
-          this.player.inv.removeItem("Health Potion", 1);
-          this.player.hp = Math.min(this.player.max_hp, this.player.hp + 50);
-          this.sound.play("potion");
-          this.floatTexts.push(new FloatingText(this.player.x, this.player.y, "+50 HP", COLOR_EXP));
+      if (this.state === "PLAYING" && this.player) {
+        if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyQ") {
+          this.player.triggerDash(this.keys, this.sound, this.particles);
         }
-      }
 
-      if (this.state === "PLAYING" && (e.code.startsWith("Digit") || e.code.startsWith("Numpad"))) {
-        const d = parseInt(e.key, 10);
-        if (!isNaN(d)) {
-          this.player.inv.selectedHotbar = (d === 0) ? 9 : d - 1;
+        if (e.code === "KeyF") {
+          this.quickPlaceTorch();
+        }
+
+        if (e.code === "KeyM") {
+          this.showMinimap = !this.showMinimap;
           this.sound.play("click");
+        }
+
+        if (e.code === "KeyH") {
+          if (!this.useConsumableItem("Health Potion")) {
+            this.useConsumableItem("Hyper-Shield Flask");
+          }
+        }
+
+        if (e.code.startsWith("Digit") || e.code.startsWith("Numpad")) {
+          const d = parseInt(e.key, 10);
+          if (!isNaN(d)) {
+            this.player.inv.selectedHotbar = (d === 0) ? 9 : d - 1;
+            this.sound.play("click");
+          }
         }
       }
     });
 
     window.addEventListener("keyup", (e) => {
       this.keys[e.code] = false;
+    });
+
+    window.addEventListener("blur", () => {
+      this.keys = {};
+      this.mouse.down = false;
+      this.mouse.rightDown = false;
     });
 
     const getCanvasPos = (e) => {
@@ -3118,6 +4498,12 @@ class AstroStrataEngine {
       const pos = getCanvasPos(e);
       this.mouse.x = pos.x;
       this.mouse.y = pos.y;
+      if (this.state === "PLAYING" && !this.isTouchDevice) {
+        this.lockedTargetTile = {
+          tx: Math.floor((pos.x + this.camX) / TILE_SIZE),
+          ty: Math.floor((pos.y + this.camY) / TILE_SIZE)
+        };
+      }
       if (e.button === 0) {
         this.mouse.down = true;
         this.handleLeftClick();
@@ -3138,10 +4524,13 @@ class AstroStrataEngine {
       if (this.state === "PLAYING" && this.player) {
         this.player.inv.selectedHotbar = (this.player.inv.selectedHotbar + (e.deltaY > 0 ? 1 : -1) + 10) % 10;
       } else if (this.state === "INVENTORY") {
-        const maxScroll = Math.max(0, this.getFilteredRecipes().length - 9);
+        const maxScroll = Math.max(0, this.getFilteredRecipes().length - 8);
         this.recipeScrollOffset = Math.max(0, Math.min(maxScroll, this.recipeScrollOffset + (e.deltaY > 0 ? 1 : -1)));
       } else if (this.state === "STAR_MAP") {
         this.planetScrollOffset = Math.max(0, Math.min(PLANET_ORDER.length - 4, this.planetScrollOffset + (e.deltaY > 0 ? 1 : -1)));
+      } else if (this.state === "WORLD_SELECT") {
+        const maxWScroll = Math.max(0, this.worldsList.length - 5);
+        this.worldScrollOffset = Math.max(0, Math.min(maxWScroll, this.worldScrollOffset + (e.deltaY > 0 ? 1 : -1)));
       }
     });
 
@@ -3184,11 +4573,8 @@ class AstroStrataEngine {
             this.sound.play("click");
           }
           if (btnId === "heal") {
-            if (this.player.inv.countItem("Health Potion") > 0) {
-              this.player.inv.removeItem("Health Potion", 1);
-              this.player.hp = Math.min(this.player.max_hp, this.player.hp + 50);
-              this.sound.play("potion");
-              this.floatTexts.push(new FloatingText(this.player.x, this.player.y, "+50 HP", COLOR_EXP));
+            if (!this.useConsumableItem("Health Potion")) {
+              this.useConsumableItem("Hyper-Shield Flask");
             }
           }
           if (btnId === "mine") {
@@ -3207,9 +4593,9 @@ class AstroStrataEngine {
           continue;
         }
 
-        const hotbarY = SCREEN_HEIGHT - 60;
+        const hotbarY = SCREEN_HEIGHT - 68;
         const hotbarStartX = SCREEN_WIDTH / 2 - 240;
-        if (pos.y >= hotbarY - 8 && pos.y <= hotbarY + 52 && pos.x >= hotbarStartX && pos.x <= hotbarStartX + 480) {
+        if (pos.y >= hotbarY - 6 && pos.y <= hotbarY + 56 && pos.x >= hotbarStartX && pos.x <= hotbarStartX + 480) {
           const clickedIdx = Math.floor((pos.x - hotbarStartX) / 48);
           if (clickedIdx >= 0 && clickedIdx < 10) {
             this.player.inv.selectedHotbar = clickedIdx;
@@ -3276,7 +4662,7 @@ class AstroStrataEngine {
           const dy = pos.y - this.invTouchStartY;
           if (Math.abs(dy) > 8) {
             this.invHasDragged = true;
-            const maxScroll = Math.max(0, this.getFilteredRecipes().length - 9);
+            const maxScroll = Math.max(0, this.getFilteredRecipes().length - 8);
             const step = Math.round(-dy / 28);
             this.recipeScrollOffset = Math.max(0, Math.min(maxScroll, this.invTouchStartOffset + step));
           }
@@ -3336,32 +4722,76 @@ class AstroStrataEngine {
   // CLICK LOGIC
   // ===========================================================================
 
+  _inRect(mx, my, x, y, w, h) {
+    return mx >= x && mx <= x + w && my >= y && my <= y + h;
+  }
+
   handleLeftClick() {
     const mx = this.mouse.x;
     const my = this.mouse.y;
 
     if (this.state === "MENU") {
-      if (mx >= SCREEN_WIDTH / 2 - 200 && mx <= SCREEN_WIDTH / 2 + 200 && my >= 290 && my <= 380) {
+      if (this._inRect(mx, my, SCREEN_WIDTH / 2 - 175, 270, 350, 50)) {
         this.loadSectorIndex();
+        this.deleteConfirmPending = false;
         this.state = "WORLD_SELECT";
+        this.sound.play("click");
+      } else if (this._inRect(mx, my, SCREEN_WIDTH / 2 - 175, 334, 170, 42)) {
+        this.controlsReturnState = "MENU";
+        this.state = "CONTROLS";
+        this.sound.play("click");
+      } else if (this._inRect(mx, my, SCREEN_WIDTH / 2 + 5, 334, 170, 42)) {
+        this.sound.toggleMute();
         this.sound.play("click");
       }
     } else if (this.state === "WORLD_SELECT") {
-      for (let i = 0; i < Math.min(5, this.worldsList.length); i++) {
-        const cardY = 110 + i * 72;
-        if (mx >= SCREEN_WIDTH / 2 - 320 && mx <= SCREEN_WIDTH / 2 + 320 && my >= cardY && my <= cardY + 62) {
-          this.selectedWorldIdx = i;
-          this.loadSectorGame(this.worldsList[i].id);
+      const maxWScroll = Math.max(0, this.worldsList.length - 5);
+      if (this.worldsList.length > 5) {
+        if (this._inRect(mx, my, SCREEN_WIDTH / 2 + 286, 40, 32, 30)) {
+          this.worldScrollOffset = Math.max(0, this.worldScrollOffset - 1);
+          this.sound.play("click");
+          return;
+        }
+        if (this._inRect(mx, my, SCREEN_WIDTH / 2 + 324, 40, 32, 30)) {
+          this.worldScrollOffset = Math.min(maxWScroll, this.worldScrollOffset + 1);
+          this.sound.play("click");
           return;
         }
       }
 
-      const bPlay = { x: SCREEN_WIDTH / 2 - 330, y: SCREEN_HEIGHT - 80, w: 155, h: 44 };
-      const bCreate = { x: SCREEN_WIDTH / 2 - 165, y: SCREEN_HEIGHT - 80, w: 155, h: 44 };
-      const bDelete = { x: SCREEN_WIDTH / 2 + 5, y: SCREEN_HEIGHT - 80, w: 150, h: 44 };
-      const bBack = { x: SCREEN_WIDTH / 2 + 165, y: SCREEN_HEIGHT - 80, w: 155, h: 44 };
+      const visibleCount = Math.min(5, Math.max(0, this.worldsList.length - this.worldScrollOffset));
+      for (let idx = 0; idx < visibleCount; idx++) {
+        const realIdx = this.worldScrollOffset + idx;
+        const cardX = SCREEN_WIDTH / 2 - 340;
+        const cardY = 104 + idx * 96;
 
-      if (mx >= bPlay.x && mx <= bPlay.x + bPlay.w && my >= bPlay.y && my <= bPlay.y + bPlay.h) {
+        // Direct PLAY button inside card
+        if (this._inRect(mx, my, cardX + 566, cardY + 21, 94, 40)) {
+          this.selectedWorldIdx = realIdx;
+          this.deleteConfirmPending = false;
+          this.loadSectorGame(this.worldsList[realIdx].id);
+          return;
+        }
+
+        if (this._inRect(mx, my, cardX, cardY, 680, 82)) {
+          const now = performance.now();
+          if (this.lastWorldClickIdx === realIdx && now - this.lastWorldClickTime < 380) {
+            this.selectedWorldIdx = realIdx;
+            this.deleteConfirmPending = false;
+            this.loadSectorGame(this.worldsList[realIdx].id);
+            return;
+          }
+          this.selectedWorldIdx = realIdx;
+          this.lastWorldClickIdx = realIdx;
+          this.lastWorldClickTime = now;
+          this.deleteConfirmPending = false;
+          this.sound.play("click");
+          return;
+        }
+      }
+
+      if (this._inRect(mx, my, SCREEN_WIDTH / 2 - 340, 626, 162, 44)) {
+        this.deleteConfirmPending = false;
         if (this.worldsList.length > 0) {
           const targetSector = this.worldsList[this.selectedWorldIdx] || this.worldsList[0];
           this.loadSectorGame(targetSector.id);
@@ -3370,19 +4800,30 @@ class AstroStrataEngine {
           this.inputWorldName = "Sector 1";
           this.sound.play("click");
         }
-      } else if (mx >= bCreate.x && mx <= bCreate.x + bCreate.w && my >= bCreate.y && my <= bCreate.y + bCreate.h) {
+      } else if (this._inRect(mx, my, SCREEN_WIDTH / 2 - 168, 626, 162, 44)) {
+        this.deleteConfirmPending = false;
         this.state = "CREATE_WORLD";
         this.inputWorldName = `Sector ${this.worldsList.length + 1}`;
         this.sound.play("click");
-      } else if (mx >= bDelete.x && mx <= bDelete.x + bDelete.w && my >= bDelete.y && my <= bDelete.y + bDelete.h) {
-        this.deleteSelectedSector();
-      } else if (mx >= bBack.x && mx <= bBack.x + bBack.w && my >= bBack.y && my <= bBack.y + bBack.h) {
+      } else if (this._inRect(mx, my, SCREEN_WIDTH / 2 + 4, 626, 162, 44)) {
+        if (this.worldsList.length > 0) {
+          if (!this.deleteConfirmPending) {
+            this.deleteConfirmPending = true;
+            this.sound.play("click");
+          } else {
+            this.deleteSelectedSector();
+          }
+        }
+      } else if (this._inRect(mx, my, SCREEN_WIDTH / 2 + 176, 626, 164, 44)) {
+        this.deleteConfirmPending = false;
         this.state = "MENU";
         this.sound.play("click");
+      } else {
+        this.deleteConfirmPending = false;
       }
     } else if (this.state === "CREATE_WORLD") {
-      const nameBox = { x: SCREEN_WIDTH / 2 - 200, y: 175, w: 400, h: 44 };
-      this.nameInputActive = (mx >= nameBox.x && mx <= nameBox.x + nameBox.w && my >= nameBox.y && my <= nameBox.y + nameBox.h);
+      const nameBox = { x: SCREEN_WIDTH / 2 - 210, y: 128, w: 420, h: 46 };
+      this.nameInputActive = this._inRect(mx, my, nameBox.x, nameBox.y, nameBox.w, nameBox.h);
       if (this.nameInputActive && this.isTouchDevice) {
         const entered = window.prompt("Enter Sector Name:", this.inputWorldName);
         if (entered !== null) this.inputWorldName = entered.slice(0, 18) || "New Sector";
@@ -3391,34 +4832,71 @@ class AstroStrataEngine {
 
       const clist = Object.keys(CLASSES);
       for (let i = 0; i < clist.length; i++) {
-        const cx = SCREEN_WIDTH / 2 - 260 + i * 135;
-        if (mx >= cx && mx <= cx + 120 && my >= 275 && my <= 455) {
+        const cx = SCREEN_WIDTH / 2 - 325 + i * 166;
+        if (this._inRect(mx, my, cx, 214, 152, 256)) {
           this.selectedCreateClass = clist[i];
           this.sound.play("click");
         }
       }
 
-      const btnConfirm = { x: SCREEN_WIDTH / 2 - 220, y: 515, w: 220, h: 54 };
-      const btnCancel = { x: SCREEN_WIDTH / 2 + 10, y: 515, w: 210, h: 54 };
-
-      if (mx >= btnConfirm.x && mx <= btnConfirm.x + btnConfirm.w && my >= btnConfirm.y && my <= btnConfirm.y + btnConfirm.h) {
+      if (this._inRect(mx, my, SCREEN_WIDTH / 2 - 220, 526, 215, 52)) {
         this.nameInputActive = false;
         this.newWorldGame(this.inputWorldName, this.selectedCreateClass);
         this.sound.play("craft");
-      } else if (mx >= btnCancel.x && mx <= btnCancel.x + btnCancel.w && my >= btnCancel.y && my <= btnCancel.y + btnCancel.h) {
+      } else if (this._inRect(mx, my, SCREEN_WIDTH / 2 + 5, 526, 215, 52)) {
+        this.nameInputActive = false;
         this.state = "WORLD_SELECT";
         this.sound.play("click");
       }
     } else if (this.state === "PLAYING") {
-      const hotbarY = SCREEN_HEIGHT - 60;
-      const hotbarStartX = SCREEN_WIDTH / 2 - 240;
-      if (my >= hotbarY && my <= hotbarY + 44 && mx >= hotbarStartX && mx <= hotbarStartX + 480) {
-        const clickedIdx = Math.floor((mx - hotbarStartX) / 48);
-        if (clickedIdx >= 0 && clickedIdx < 10) {
-          this.player.inv.selectedHotbar = clickedIdx;
+      // Desktop Quick-Action Toolbar
+      if (!this.isTouchDevice) {
+        if (this._inRect(mx, my, 954, 12, 80, 32)) {
+          this.mouse.down = false;
+          this.state = "INVENTORY";
           this.sound.play("click");
           return;
         }
+        if (this._inRect(mx, my, 1040, 12, 82, 32)) {
+          this.mouse.down = false;
+          if (!this.useConsumableItem("Health Potion")) {
+            this.useConsumableItem("Hyper-Shield Flask");
+          }
+          return;
+        }
+        if (this._inRect(mx, my, 1128, 12, 66, 32)) {
+          this.mouse.down = false;
+          this.showMinimap = !this.showMinimap;
+          this.sound.play("click");
+          return;
+        }
+        if (this._inRect(mx, my, 1200, 12, 30, 32)) {
+          this.mouse.down = false;
+          this.controlsReturnState = "PLAYING";
+          this.state = "CONTROLS";
+          this.sound.play("click");
+          return;
+        }
+        if (this._inRect(mx, my, 1236, 12, 30, 32)) {
+          this.mouse.down = false;
+          this.sound.toggleMute();
+          this.sound.play("click");
+          return;
+        }
+      }
+
+      const hotbarY = SCREEN_HEIGHT - 62;
+      const hotbarStartX = SCREEN_WIDTH / 2 - 240;
+      if (this._inRect(mx, my, SCREEN_WIDTH / 2 - 248, SCREEN_HEIGHT - 68, 496, 56)) {
+        this.mouse.down = false;
+        if (my >= hotbarY && my <= hotbarY + 44 && mx >= hotbarStartX && mx <= hotbarStartX + 480) {
+          const clickedIdx = Math.floor((mx - hotbarStartX) / 48);
+          if (clickedIdx >= 0 && clickedIdx < 10) {
+            this.player.inv.selectedHotbar = clickedIdx;
+            this.sound.play("click");
+          }
+        }
+        return;
       }
 
       const worldMx = mx + this.camX;
@@ -3442,20 +4920,42 @@ class AstroStrataEngine {
         tx: Math.floor(worldMx / TILE_SIZE),
         ty: Math.floor(worldMy / TILE_SIZE)
       };
-
     } else if (this.state === "INVENTORY") {
       this.handleInventoryClick(mx, my, 1);
     } else if (this.state === "STAR_MAP") {
       this.handleStarMapClick(mx, my);
+    } else if (this.state === "CONTROLS") {
+      if (
+        this._inRect(mx, my, SCREEN_WIDTH / 2 + 348, 80, 30, 30) ||
+        this._inRect(mx, my, SCREEN_WIDTH / 2 - 90, 590, 180, 42)
+      ) {
+        this.state = this.controlsReturnState || "MENU";
+        this.sound.play("click");
+      }
     } else if (this.state === "PAUSE") {
-      if (my >= 300 && my <= 342) this.state = "PLAYING";
-      else if (my >= 354 && my <= 396) {
+      const bx = SCREEN_WIDTH / 2 - 165;
+      const bw = 330;
+      const bh = 42;
+      if (this._inRect(mx, my, bx, 215, bw, bh)) {
+        this.state = "PLAYING";
+        this.sound.play("click");
+      } else if (this._inRect(mx, my, bx, 269, bw, bh)) {
         this.saveCurrentSector();
         this.floatTexts.push(new FloatingText(this.player.x, this.player.y, "SECTOR SAVED!", COLOR_GOLD));
-      } else if (my >= 408 && my <= 450) {
+        this.sound.play("craft");
+      } else if (this._inRect(mx, my, bx, 323, bw, bh)) {
+        this.sound.toggleMute();
+        this.sound.play("click");
+      } else if (this._inRect(mx, my, bx, 377, bw, bh)) {
+        this.controlsReturnState = "PAUSE";
+        this.state = "CONTROLS";
+        this.sound.play("click");
+      } else if (this._inRect(mx, my, bx, 431, bw, bh)) {
         this.saveCurrentSector();
         this.loadSectorIndex();
+        this.deleteConfirmPending = false;
         this.state = "WORLD_SELECT";
+        this.sound.play("click");
       }
     }
   }
@@ -3464,38 +4964,91 @@ class AstroStrataEngine {
     if (this.state === "PLAYING" && this.player) {
       const sel = this.player.inv.getSelected();
       const idata = sel ? (ITEM_DEFINITIONS[sel.item] || {}) : {};
+      const target = this.getAimTarget();
+      const inWorld = target && target.tx >= 0 && target.tx < this.world.width && target.ty >= 0 && target.ty < this.world.height;
+      const pDist = inWorld
+        ? Math.hypot(
+            (target.tx * TILE_SIZE + 16) - (this.player.x + this.player.w / 2),
+            (target.ty * TILE_SIZE + 16) - (this.player.y + this.player.h / 2)
+          )
+        : Infinity;
+
+      // Always prioritize interactive world stations/chests when clicked within reach
+      if (inWorld && pDist <= 195) {
+        const clickedBlock = this.world.getTile(target.tx, target.ty);
+        if (clickedBlock === CHEST) {
+          this.lootChest(target.tx, target.ty);
+          return;
+        } else if (clickedBlock === HOLO_TERMINAL) {
+          this.respawnPoint = {
+            x: target.tx * TILE_SIZE + 6,
+            y: (target.ty - 1) * TILE_SIZE,
+            planet: this.world.current_planet
+          };
+          this.sound.play("warp");
+          this.shockwaves.push(new Shockwave(target.tx * TILE_SIZE + 16, target.ty * TILE_SIZE + 16, 70, COLOR_CYAN, 20));
+          this.floatTexts.push(new FloatingText(target.tx * TILE_SIZE, target.ty * TILE_SIZE - 12, "RESPAWN POINT SET!", COLOR_CYAN, 75));
+          this.saveCurrentSector();
+          return;
+        } else if (clickedBlock === LAUNCHPAD) {
+          this.state = "STAR_MAP";
+          this.sound.play("click");
+          return;
+        } else if ([WORKBENCH, FURNACE, ASSEMBLER, PARTICLE_COLLIDER].includes(clickedBlock)) {
+          this.state = "INVENTORY";
+          this.sound.play("click");
+          return;
+        }
+      }
+
+      if (idata.type === "consumable") {
+        this.useConsumableItem(sel.item);
+        return;
+      }
 
       if (idata.type === "weapon" || idata.type === "ranged" || idata.type === "magic") {
-        const aim = this.getAimTarget();
-        const targetX = aim ? (aim.tx * TILE_SIZE + 16) : (this.player.x + (this.player.facingRight ? 60 : -60));
-        const targetY = aim ? (aim.ty * TILE_SIZE + 16) : (this.player.y + this.player.h / 2);
+        const targetX = target ? (target.tx * TILE_SIZE + 16) : (this.player.x + (this.player.facingRight ? 60 : -60));
+        const targetY = target ? (target.ty * TILE_SIZE + 16) : (this.player.y + this.player.h / 2);
         this.performPlayerAttack(targetX, targetY);
         return;
       }
 
-      const target = this.getAimTarget();
-      if (!target) return;
+      if (!inWorld) return;
 
       // Special Gadgets: Warp Grapple (Blink) & Terra-Shaper (Instant Bridge)
       if (sel && sel.item === "Warp Grapple") {
-        if (this.world.getTile(target.tx, target.ty) === AIR && this.world.getTile(target.tx, target.ty - 1) === AIR) {
-          this.player.x = target.tx * TILE_SIZE + 6;
-          this.player.y = (target.ty - 1) * TILE_SIZE;
-          this.player.vy = 0;
-          this.sound.play("warp");
-          for (let i = 0; i < 14; i++) {
-            this.particles.push(new Particle(this.player.x + 10, this.player.y + 20, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, "#c864ff", 5, 25));
+        if (this.player.warpCooldown <= 0 && pDist <= 320 && target.ty >= 1) {
+          const b0 = this.world.getTile(target.tx, target.ty);
+          const b1 = this.world.getTile(target.tx, target.ty - 1);
+          if (!isTileSolid(b0) && !isTileSolid(b1)) {
+            this.player.x = target.tx * TILE_SIZE + 6;
+            this.player.y = (target.ty - 1) * TILE_SIZE;
+            this.player.vy = 0;
+            this.player.warpCooldown = 40;
+            this.sound.play("warp");
+            this.shockwaves.push(new Shockwave(this.player.x + 10, this.player.y + 20, 64, "#c864ff", 18));
+            for (let i = 0; i < 14; i++) {
+              this.particles.push(new Particle(this.player.x + 10, this.player.y + 20, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, "#c864ff", 5, 25));
+            }
           }
         }
         return;
       }
 
       if (sel && sel.item === "Terra-Shaper") {
+        if (pDist > 220) return;
         if (this.player.inv.countItem(STONE_BRICKS) >= 1) {
           let placedAny = false;
+          const pRect = { x: this.player.x, y: this.player.y, w: this.player.w, h: this.player.h };
           for (let dx = -2; dx <= 2; dx++) {
-            if (this.world.getTile(target.tx + dx, target.ty) === AIR && this.player.inv.countItem(STONE_BRICKS) > 0) {
-              this.world.setTile(target.tx + dx, target.ty, STONE_BRICKS);
+            const bx = target.tx + dx;
+            const by = target.ty;
+            if (bx < 0 || bx >= this.world.width) continue;
+            const bRect = { x: bx * TILE_SIZE, y: by * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE };
+            const overlaps = (bRect.x < pRect.x + pRect.w && bRect.x + bRect.w > pRect.x &&
+                              bRect.y < pRect.y + pRect.h && bRect.y + bRect.h > pRect.y);
+            if (!overlaps && this.world.getTile(bx, by) === AIR && this.player.inv.countItem(STONE_BRICKS) > 0) {
+              this.world.setTile(bx, by, STONE_BRICKS);
               this.player.inv.removeItem(STONE_BRICKS, 1);
               placedAny = true;
             }
@@ -3507,10 +5060,6 @@ class AstroStrataEngine {
         return;
       }
 
-      const pDist = Math.hypot(
-        (target.tx * TILE_SIZE + 16) - (this.player.x + this.player.w / 2),
-        (target.ty * TILE_SIZE + 16) - (this.player.y + this.player.h / 2)
-      );
       if (pDist > 195) return;
 
       if (sel && sel.item === "Prospecting Scanner") {
@@ -3519,18 +5068,6 @@ class AstroStrataEngine {
       }
 
       const clickedBlock = this.world.getTile(target.tx, target.ty);
-      if (clickedBlock === CHEST) {
-        this.lootChest(target.tx, target.ty);
-        return;
-      } else if (clickedBlock === LAUNCHPAD) {
-        this.state = "STAR_MAP";
-        this.sound.play("click");
-        return;
-      } else if ([WORKBENCH, FURNACE, ASSEMBLER, PARTICLE_COLLIDER].includes(clickedBlock)) {
-        this.state = "INVENTORY";
-        this.sound.play("click");
-        return;
-      }
 
       let placeTx = target.tx;
       let placeTy = target.ty;
@@ -3543,9 +5080,11 @@ class AstroStrataEngine {
         ];
         let foundAir = false;
         for (const off of offsets) {
-          if (this.world.getTile(target.tx + off.dx, target.ty + off.dy) === AIR) {
-            placeTx = target.tx + off.dx;
-            placeTy = target.ty + off.dy;
+          const nx = target.tx + off.dx;
+          const ny = target.ty + off.dy;
+          if (nx >= 0 && nx < this.world.width && ny >= 0 && ny < this.world.height && this.world.getTile(nx, ny) === AIR) {
+            placeTx = nx;
+            placeTy = ny;
             foundAir = true;
             break;
           }
@@ -3558,9 +5097,7 @@ class AstroStrataEngine {
         : (sel && sel.item === "Obsidian") ? OBSIDIAN : null;
 
       if (blockIdToPlace !== null && this.world.getTile(placeTx, placeTy) === AIR) {
-        const bdata = BLOCK_DATA[blockIdToPlace] || {};
-        const isNonSolid = bdata.light || [TORCH, LANTERN, NEON_LAMP, PLASMA_SCONCE, LASER_BARRIER].includes(blockIdToPlace);
-
+        const isNonSolid = !isTileSolid(blockIdToPlace);
         const placeRect = { x: placeTx * TILE_SIZE, y: placeTy * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE };
         const pRect = { x: this.player.x, y: this.player.y, w: this.player.w, h: this.player.h };
 
@@ -3580,28 +5117,33 @@ class AstroStrataEngine {
   }
 
   handleInventoryClick(mx, my, btn) {
-    const rx = INV_UI_X + 24;
-
-    if (mx >= INV_UI_X + 735 && mx <= INV_UI_X + 765 && my >= INV_UI_Y + 12 && my <= INV_UI_Y + 42) {
+    // Close button
+    if (this._inRect(mx, my, INV_UI_X + 798, INV_UI_Y + 10, 30, 30)) {
+      if (this.cursorItem) {
+        this.player.inv.addItem(this.cursorItem.item, this.cursorItem.count);
+        this.cursorItem = null;
+      }
       this.selectedInvSlot = null;
+      this.searchActive = false;
       this.state = "PLAYING";
       this.sound.play("click");
       return;
     }
 
-    const maxScroll = Math.max(0, this.getFilteredRecipes().length - 9);
-    if (mx >= INV_UI_X + 680 && mx <= INV_UI_X + 710 && my >= INV_UI_Y + 225 && my <= INV_UI_Y + 250) {
+    const maxScroll = Math.max(0, this.getFilteredRecipes().length - 8);
+    if (this._inRect(mx, my, INV_UI_X + 756, INV_UI_Y + 238, 28, 26)) {
       this.recipeScrollOffset = Math.max(0, this.recipeScrollOffset - 1);
       this.sound.play("click");
       return;
     }
-    if (mx >= INV_UI_X + 715 && mx <= INV_UI_X + 745 && my >= INV_UI_Y + 225 && my <= INV_UI_Y + 250) {
+    if (this._inRect(mx, my, INV_UI_X + 790, INV_UI_Y + 238, 28, 26)) {
       this.recipeScrollOffset = Math.min(maxScroll, this.recipeScrollOffset + 1);
       this.sound.play("click");
       return;
     }
 
-    if (mx >= rx && mx <= rx + 140 && my >= INV_UI_Y + 225 && my <= INV_UI_Y + 251) {
+    // Search field
+    if (this._inRect(mx, my, INV_UI_X + 20, INV_UI_Y + 238, 146, 26)) {
       this.searchActive = true;
       this.sound.play("click");
       if (this.isTouchDevice) {
@@ -3617,36 +5159,47 @@ class AstroStrataEngine {
       this.searchActive = false;
     }
 
-    const categories = ["ALL", "TOOLS", "WEAPONS", "ARMOR", "ROCKETS", "BLOCKS"];
-    let catX = INV_UI_X + 172;
-    for (const cat of categories) {
-      if (mx >= catX && mx <= catX + 54 && my >= INV_UI_Y + 225 && my <= INV_UI_Y + 251) {
-        this.craftCategory = cat;
+    // Category tabs
+    const catDefs = [
+      { id: "ALL", w: 40 },
+      { id: "TOOLS", w: 54 },
+      { id: "WEAPONS", w: 68 },
+      { id: "ARMOR", w: 54 },
+      { id: "TECH", w: 46 },
+      { id: "ROCKETS", w: 66 },
+      { id: "BLOCKS", w: 58 }
+    ];
+    let catX = INV_UI_X + 174;
+    for (const c of catDefs) {
+      if (this._inRect(mx, my, catX, INV_UI_Y + 238, c.w, 26)) {
+        this.craftCategory = c.id;
         this.recipeScrollOffset = 0;
         this.sound.play("click");
         return;
       }
-      catX += 58;
+      catX += c.w + 4;
     }
 
+    // READY (craftable-only) filter toggle
+    if (this._inRect(mx, my, INV_UI_X + 592, INV_UI_Y + 238, 66, 26)) {
+      this.craftOnlyAvailable = !this.craftOnlyAvailable;
+      this.recipeScrollOffset = 0;
+      this.sound.play("click");
+      return;
+    }
+
+    // Inspector action button (USE / EQUIP)
     if (this.selectedInvSlot !== null && this.player.inv.slots[this.selectedInvSlot]) {
       const curItem = this.player.inv.slots[this.selectedInvSlot].item;
       const idata = ITEM_DEFINITIONS[curItem] || {};
       const cardX = INV_UI_X + 648;
-      const cardY = INV_UI_Y + 75;
-      const actBtn = { x: cardX + 6, y: cardY + 111, w: 96, h: 24 };
+      const cardY = INV_UI_Y + 60;
+      const cardW = 172;
+      const actBtn = { x: cardX + 12, y: cardY + 138, w: cardW - 24, h: 24 };
 
-      if (mx >= actBtn.x && mx <= actBtn.x + actBtn.w && my >= actBtn.y && my <= actBtn.y + actBtn.h) {
+      if (this._inRect(mx, my, actBtn.x, actBtn.y, actBtn.w, actBtn.h)) {
         if (idata.type === "consumable") {
-          if (idata.heal) {
-            this.player.hp = Math.min(this.player.max_hp, this.player.hp + idata.heal);
-            this.floatTexts.push(new FloatingText(this.player.x, this.player.y, `+${idata.heal} HP`, COLOR_EXP));
-          } else if (idata.buff === "speed") {
-            this.player.speedBuffTimer = 60 * 30;
-            this.floatTexts.push(new FloatingText(this.player.x, this.player.y, "SPEED BOOST (30s)!", COLOR_GOLD));
-          }
-          this.player.inv.removeItem(curItem, 1);
-          this.sound.play("potion");
+          this.useConsumableItem(curItem);
           if (!this.player.inv.slots[this.selectedInvSlot]) this.selectedInvSlot = null;
           return;
         } else if (idata.type === "armor") {
@@ -3664,10 +5217,11 @@ class AstroStrataEngine {
       }
     }
 
+    // Armor slots
     const armorSlots = ["helmet", "chest", "boots"];
     for (const aslot of armorSlots) {
       const arec = getArmorRect(aslot);
-      if (mx >= arec.x && mx <= arec.x + arec.w && my >= arec.y && my <= arec.y + arec.h) {
+      if (this._inRect(mx, my, arec.x, arec.y, arec.w, arec.h)) {
         const equipped = this.player.inv.armor[aslot];
         if (this.selectedInvSlot !== null) {
           const src = this.player.inv.slots[this.selectedInvSlot];
@@ -3689,10 +5243,37 @@ class AstroStrataEngine {
       }
     }
 
+    // 30 Inventory slots
     for (let i = 0; i < 30; i++) {
       const srec = getSlotRect(i);
-      if (mx >= srec.x && mx <= srec.x + srec.w && my >= srec.y && my <= srec.y + srec.h) {
+      if (this._inRect(mx, my, srec.x, srec.y, srec.w, srec.h)) {
         const clickedSlot = this.player.inv.slots[i];
+
+        // Right-click quick-use / quick-equip / quick-move
+        if (btn === 3 && clickedSlot) {
+          const idata = ITEM_DEFINITIONS[clickedSlot.item] || {};
+          if (idata.type === "consumable") {
+            this.useConsumableItem(clickedSlot.item);
+          } else if (idata.type === "armor") {
+            const prev = this.player.inv.armor[idata.slot];
+            this.player.inv.armor[idata.slot] = clickedSlot.item;
+            this.player.inv.slots[i] = prev ? { item: prev, count: 1 } : null;
+            this.sound.play("craft");
+          } else {
+            const rangeStart = (i < 10) ? 10 : 0;
+            const rangeEnd = (i < 10) ? 30 : 10;
+            for (let t = rangeStart; t < rangeEnd; t++) {
+              if (!this.player.inv.slots[t]) {
+                this.player.inv.slots[t] = clickedSlot;
+                this.player.inv.slots[i] = null;
+                this.selectedInvSlot = null;
+                this.sound.play("place");
+                return;
+              }
+            }
+          }
+          return;
+        }
 
         if (this.selectedInvSlot === null) {
           if (clickedSlot) {
@@ -3710,7 +5291,7 @@ class AstroStrataEngine {
               this.player.inv.slots[this.selectedInvSlot] = null;
               this.selectedInvSlot = i;
               this.sound.play("place");
-            } else if (clickedSlot.item === source.item) {
+            } else if (this.player.inv._match(clickedSlot.item, source.item)) {
               clickedSlot.count += source.count;
               this.player.inv.slots[this.selectedInvSlot] = null;
               this.selectedInvSlot = i;
@@ -3728,32 +5309,24 @@ class AstroStrataEngine {
       }
     }
 
+    // Crafting rows
     const displayedRecipes = this.getFilteredRecipes();
-    const visibleSlice = displayedRecipes.slice(this.recipeScrollOffset, this.recipeScrollOffset + 9);
+    const visibleSlice = displayedRecipes.slice(this.recipeScrollOffset, this.recipeScrollOffset + 8);
     for (let idx = 0; idx < visibleSlice.length; idx++) {
       const rec = visibleSlice[idx];
-      const recY = INV_UI_Y + 260 + idx * 29;
-      const craftBtn = { x: INV_UI_X + 675, y: recY + 2, w: 65, h: 22 };
+      const recY = INV_UI_Y + 272 + idx * 34;
+      const craftBtn = { x: INV_UI_X + 744, y: recY + 4, w: 68, h: 22 };
 
-      if (mx >= craftBtn.x && mx <= craftBtn.x + craftBtn.w && my >= craftBtn.y && my <= craftBtn.y + craftBtn.h) {
-        const reqStation = rec.station || "hand";
-        const stationOk = this.checkStationOk(reqStation);
-
-        let canCraft = stationOk && this.player.inv.canAddItem(rec.result);
-        const reqTexts = [];
-        for (const [rk, ramt] of Object.entries(rec.req)) {
-          const have = this.player.inv.countItem(rk);
-          if (have < ramt) canCraft = false;
-          const rName = BLOCK_DATA[rk]?.name || rk;
-          reqTexts.push(`${rName}:${have}/${ramt}`);
-        }
-
-        if (canCraft) {
+      if (this._inRect(mx, my, craftBtn.x, craftBtn.y, craftBtn.w, craftBtn.h)) {
+        if (this.isRecipeCraftable(rec)) {
           for (const [rk, ramt] of Object.entries(rec.req)) {
             this.player.inv.removeItem(rk, ramt);
           }
           this.player.inv.addItem(rec.result, rec.count);
           if (rec.result === "Planetary Dynamo") this.gameWon = true;
+          const rName = BLOCK_DATA[rec.result]?.name || String(rec.result);
+          this.craftToastText = `Crafted ${rName} x${rec.count}`;
+          this.craftToastTimer = 110;
           this.sound.play("craft");
         } else {
           this.sound.play("click");
@@ -3764,19 +5337,19 @@ class AstroStrataEngine {
   }
 
   handleStarMapClick(mx, my) {
-    if (mx >= INV_UI_X + 770 && mx <= INV_UI_X + 804 && my >= INV_UI_Y + 12 && my <= INV_UI_Y + 44) {
+    if (this._inRect(mx, my, INV_UI_X + 798, INV_UI_Y + 10, 30, 30)) {
       this.state = "PLAYING";
       this.sound.play("click");
       return;
     }
 
     const maxOffset = Math.max(0, PLANET_ORDER.length - 4);
-    if (mx >= INV_UI_X + 685 && mx <= INV_UI_X + 717 && my >= INV_UI_Y + 14 && my <= INV_UI_Y + 42) {
+    if (this._inRect(mx, my, INV_UI_X + 720, INV_UI_Y + 12, 32, 28)) {
       this.planetScrollOffset = Math.max(0, this.planetScrollOffset - 1);
       this.sound.play("click");
       return;
     }
-    if (mx >= INV_UI_X + 725 && mx <= INV_UI_X + 757 && my >= INV_UI_Y + 14 && my <= INV_UI_Y + 42) {
+    if (this._inRect(mx, my, INV_UI_X + 758, INV_UI_Y + 12, 32, 28)) {
       this.planetScrollOffset = Math.min(maxOffset, this.planetScrollOffset + 1);
       this.sound.play("click");
       return;
@@ -3785,9 +5358,9 @@ class AstroStrataEngine {
     const visiblePlanets = PLANET_ORDER.slice(this.planetScrollOffset, this.planetScrollOffset + 4);
     for (let idx = 0; idx < visiblePlanets.length; idx++) {
       const pKey = visiblePlanets[idx];
-      const cardY = INV_UI_Y + 70 + idx * 105;
-      const lBtn = { x: INV_UI_X + 650, y: cardY + 30, w: 110, h: 36 };
-      if (mx >= lBtn.x && mx <= lBtn.x + lBtn.w && my >= lBtn.y && my <= lBtn.y + lBtn.h) {
+      const cardY = INV_UI_Y + 68 + idx * 116;
+      const lBtn = { x: INV_UI_X + 678, y: cardY + 34, w: 120, h: 36 };
+      if (this._inRect(mx, my, lBtn.x, lBtn.y, lBtn.w, lBtn.h)) {
         this.travelToPlanet(pKey);
         return;
       }
@@ -3799,14 +5372,26 @@ class AstroStrataEngine {
   // ===========================================================================
 
   update() {
+    this.uiTick++;
+    if (this.craftToastTimer > 0) this.craftToastTimer--;
+    if (this.saveToastTimer > 0) this.saveToastTimer--;
+    if (this.missionToastTimer > 0) this.missionToastTimer--;
+
     if (this.state === "PLAYING" && this.player) {
-      this.player.update(this.world, this.keys, this.sound);
+      this.player.update(this.world, this.keys, this.sound, this.particles);
       this.processContinuousDigging();
       this.world.updateLiquids(this.particles, this.sound);
       this.processEnvironmentalHazards();
 
-      this.camX += (this.player.x - SCREEN_WIDTH / 2 - this.camX) * 0.1;
-      this.camY += (this.player.y - SCREEN_HEIGHT / 2 - this.camY) * 0.1;
+      if (this.mineStreakTimer > 0) {
+        this.mineStreakTimer--;
+        if (this.mineStreakTimer === 0) this.mineStreak = 0;
+      }
+      if (this.screenShake > 0.1) this.screenShake *= 0.82;
+      else this.screenShake = 0;
+
+      this.camX += (this.player.x - SCREEN_WIDTH / 2 - this.camX) * 0.12;
+      this.camY += (this.player.y - SCREEN_HEIGHT / 2 - this.camY) * 0.12;
       this.camX = Math.max(0, Math.min(this.camX, this.world.width * TILE_SIZE - SCREEN_WIDTH));
       this.camY = Math.max(0, Math.min(this.camY, this.world.height * TILE_SIZE - SCREEN_HEIGHT));
 
@@ -3817,59 +5402,100 @@ class AstroStrataEngine {
 
       for (let i = this.projectiles.length - 1; i >= 0; i--) {
         const p = this.projectiles[i];
-        p.update();
+        p.update(this.enemies);
 
-        let hitEnemy = false;
-        for (let j = this.enemies.length - 1; j >= 0; j--) {
-          const e = this.enemies[j];
-          if (p.x >= e.x && p.x <= e.x + e.w && p.y >= e.y && p.y <= e.y + e.h) {
-            e.hp -= p.damage;
-            e.vx = (p.vx > 0 ? 1 : -1) * 4.5;
-            e.vy = -3.2;
-            this.sound.play("hurt");
-            this.floatTexts.push(new FloatingText(e.x + e.w / 2, e.y - 12, `-${p.damage}`, COLOR_HP, 45));
-
-            for (let k = 0; k < 6; k++) {
-              this.particles.push(new Particle(p.x, p.y, (Math.random() - 0.5) * 4, -1 - Math.random() * 2, e.color, 4, 18));
+        if (p.fromEnemy) {
+          // Enemy projectile hits player
+          if (
+            p.x >= this.player.x && p.x <= this.player.x + this.player.w &&
+            p.y >= this.player.y && p.y <= this.player.y + this.player.h
+          ) {
+            if (!this.player.invulnTimer || this.player.invulnTimer <= 0) {
+              const hDef = ITEM_DEFINITIONS[this.player.inv.armor.helmet]?.defense || 0;
+              const cDef = ITEM_DEFINITIONS[this.player.inv.armor.chest]?.defense || 0;
+              const bDef = ITEM_DEFINITIONS[this.player.inv.armor.boots]?.defense || 0;
+              const taken = Math.max(2, p.damage - (hDef + cDef + bDef));
+              this.player.hp -= taken;
+              this.player.invulnTimer = 30;
+              this.screenShake = Math.max(this.screenShake, 4.0);
+              this.sound.play("hurt");
+              this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 12, `-${taken}`, COLOR_HP, 45));
+              if (this.player.hp <= 0) this.respawnPlayer();
             }
-
-            if (e.hp <= 0) {
-              this.player.addXp(e.max_hp, this.floatTexts, this.sound);
-              this.floatTexts.push(new FloatingText(e.x + e.w / 2, e.y - 28, "SLAIN!", COLOR_GOLD, 60));
-              this.enemies.splice(j, 1);
-            }
-
-            hitEnemy = true;
-            break;
+            this.projectiles.splice(i, 1);
+            continue;
           }
-        }
-
-        if (hitEnemy) {
-          this.projectiles.splice(i, 1);
-          continue;
+        } else {
+          // Player projectile hits enemies
+          let consumed = false;
+          for (let j = this.enemies.length - 1; j >= 0; j--) {
+            const e = this.enemies[j];
+            if (p.hitTargets.has(e)) continue;
+            if (p.x >= e.x && p.x <= e.x + e.w && p.y >= e.y && p.y <= e.y + e.h) {
+              p.hitTargets.add(e);
+              this._damageEnemy(e, j, p.damage, p.vx >= 0 ? 1 : -1, p.chill, false);
+              if (p.blastRadius > 0) {
+                this.shockwaves.push(new Shockwave(p.x, p.y, p.blastRadius, "#ff2e93", 20));
+                for (let k = this.enemies.length - 1; k >= 0; k--) {
+                  const eo = this.enemies[k];
+                  if (eo !== e && Math.hypot((eo.x + eo.w / 2) - p.x, (eo.y + eo.h / 2) - p.y) <= p.blastRadius) {
+                    this._damageEnemy(eo, k, Math.round(p.damage * 0.5), p.vx >= 0 ? 1 : -1, p.chill, false);
+                  }
+                }
+              }
+              if (!p.pierce) {
+                consumed = true;
+                break;
+              }
+            }
+          }
+          if (consumed) {
+            this.projectiles.splice(i, 1);
+            continue;
+          }
         }
 
         const pgx = Math.floor(p.x / TILE_SIZE);
         const pgy = Math.floor(p.y / TILE_SIZE);
 
         if (p.type === "dynamite") {
-          if (p.life <= 0 || this.world.getTile(pgx, pgy) !== AIR) {
+          const hitSolid = (pgx >= 0 && pgx < this.world.width && pgy >= 0 && pgy < this.world.height)
+            ? isTileSolid(this.world.getTile(pgx, pgy))
+            : true;
+          if (p.life <= 0 || hitSolid) {
             this.sound.play("boom");
+            this.screenShake = Math.max(this.screenShake, 7.0);
+            this.shockwaves.push(new Shockwave(p.x, p.y, 96, COLOR_HEAT, 22));
+            for (let k = 0; k < 16; k++) {
+              this.particles.push(new Particle(p.x, p.y, (Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7, k % 2 === 0 ? COLOR_HEAT : COLOR_GOLD, 5, 24));
+            }
             for (let dx = -1; dx <= 1; dx++) {
               for (let dy = -1; dy <= 1; dy++) {
                 const tx = pgx + dx;
                 const ty = pgy + dy;
-                if (![AIR, LAVA, INNER_CORE_METAL, CORE_CRYSTAL].includes(this.world.getTile(tx, ty))) {
-                  const drop = BLOCK_DATA[this.world.getTile(tx, ty)]?.drop;
+                if (tx < 0 || tx >= this.world.width || ty < 0 || ty >= this.world.height) continue;
+                const tileAt = this.world.getTile(tx, ty);
+                if (![AIR, LAVA, INNER_CORE_METAL, CORE_CRYSTAL].includes(tileAt)) {
+                  const drop = BLOCK_DATA[tileAt]?.drop;
                   if (drop) this.player.inv.addItem(drop, 1);
                   this.world.setTile(tx, ty, AIR);
                 }
               }
             }
+            for (let j = this.enemies.length - 1; j >= 0; j--) {
+              const e = this.enemies[j];
+              const d = Math.hypot((e.x + e.w / 2) - p.x, (e.y + e.h / 2) - p.y);
+              if (d <= 96) {
+                this._damageEnemy(e, j, 95, (e.x >= p.x ? 1 : -1), false, false);
+              }
+            }
             this.projectiles.splice(i, 1);
             continue;
           }
-        } else if (![AIR, TORCH, LAVA, LANTERN, NEON_LAMP, PLASMA_SCONCE, LASER_BARRIER].includes(this.world.getTile(pgx, pgy))) {
+        } else if (
+          pgx < 0 || pgx >= this.world.width || pgy < 0 || pgy >= this.world.height ||
+          isTileSolid(this.world.getTile(pgx, pgy))
+        ) {
           this.projectiles.splice(i, 1);
           continue;
         }
@@ -3878,10 +5504,11 @@ class AstroStrataEngine {
       }
 
       for (const e of this.enemies) {
-        e.update(this.world, this.player);
+        e.update(this.world, this.player, this.projectiles, this.sound);
 
+        const hitRadius = e.boss ? 34 : 24;
         const distToPlayer = Math.hypot((e.x + e.w / 2) - (this.player.x + this.player.w / 2), (e.y + e.h / 2) - (this.player.y + this.player.h / 2));
-        if (distToPlayer < 24) {
+        if (distToPlayer < hitRadius) {
           if (!this.player.invulnTimer || this.player.invulnTimer <= 0) {
             const hDef = ITEM_DEFINITIONS[this.player.inv.armor.helmet]?.defense || 0;
             const cDef = ITEM_DEFINITIONS[this.player.inv.armor.chest]?.defense || 0;
@@ -3892,6 +5519,7 @@ class AstroStrataEngine {
             this.player.invulnTimer = 35;
             this.player.vy = -3.5;
             this.player.vx = (this.player.x > e.x ? 1 : -1) * 4;
+            this.screenShake = Math.max(this.screenShake, 4.0);
             this.sound.play("hurt");
             this.floatTexts.push(new FloatingText(this.player.x, this.player.y - 12, `-${taken}`, COLOR_HP, 45));
 
@@ -3904,26 +5532,52 @@ class AstroStrataEngine {
 
       if (this.player.invulnTimer > 0) this.player.invulnTimer--;
 
-      if (this.enemies.length < 3 && Math.random() < 0.008) {
-        const spawnSide = Math.random() < 0.5 ? -220 : 220;
+      if (this.enemies.length < 4 && Math.random() < 0.009) {
+        const spawnSide = Math.random() < 0.5 ? -240 : 240;
         const sx = Math.max(64, Math.min((this.world.width - 3) * TILE_SIZE, this.player.x + spawnSide));
         const stx = Math.floor(sx / TILE_SIZE);
         let sty = Math.floor(this.player.y / TILE_SIZE);
 
         let foundAir = false;
         for (let dy = -6; dy <= 6; dy++) {
-          if (this.world.getTile(stx, sty + dy) === AIR && this.world.getTile(stx, sty + dy + 1) !== AIR) {
-            sty = sty + dy;
+          const cy = sty + dy;
+          if (cy >= 2 && cy < this.world.height - 2 && !isTileSolid(this.world.getTile(stx, cy)) && isTileSolid(this.world.getTile(stx, cy + 1))) {
+            sty = cy;
             foundAir = true;
             break;
           }
         }
         if (foundAir) {
-          const etype = (sty > LOWER_MANTLE_BOTTOM) ? "Core" : (sty > UPPER_MANTLE_BOTTOM) ? "Mantle" : "Crust";
-          this.enemies.push(new SlimeEnemy(stx * TILE_SIZE, sty * TILE_SIZE - 24, etype));
+          const pTier = PLANET_DATA[this.world.current_planet]?.tier || 0;
+          const etype = (sty > LOWER_MANTLE_BOTTOM || pTier >= 8) ? "Core" : (sty > UPPER_MANTLE_BOTTOM || pTier >= 3) ? "Mantle" : "Crust";
+          const hasBoss = this.enemies.some((en) => en.boss);
+          const surfY = this.world.getSurfaceY(stx);
+          const isDeep = sty > CRUST_BOTTOM || pTier >= 2;
+          if (!hasBoss && isDeep && Math.random() < 0.14) {
+            const bName = pTier > 0 ? `${PLANET_DATA[this.world.current_planet].name} Warden` : etype === "Core" ? "Core Sentinel" : "Strata Leviathan";
+            this.enemies.push(new GuardianBoss(stx * TILE_SIZE, sty * TILE_SIZE - 46, etype, pTier, bName));
+          } else if ((sty > surfY + 4 || pTier >= 1) && Math.random() < 0.35) {
+            this.enemies.push(new WispEnemy(stx * TILE_SIZE, sty * TILE_SIZE - 26, etype, pTier));
+          } else if ((etype !== "Crust" || pTier >= 2) && Math.random() < 0.4) {
+            this.enemies.push(new SpitterEnemy(stx * TILE_SIZE, sty * TILE_SIZE - 30, etype, pTier));
+          } else {
+            this.enemies.push(new SlimeEnemy(stx * TILE_SIZE, sty * TILE_SIZE - 24, etype, pTier));
+          }
         }
       }
 
+      for (let i = this.slashEffects.length - 1; i >= 0; i--) {
+        this.slashEffects[i].update();
+        if (this.slashEffects[i].life <= 0) this.slashEffects.splice(i, 1);
+      }
+      for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+        this.shockwaves[i].update();
+        if (this.shockwaves[i].life <= 0) this.shockwaves.splice(i, 1);
+      }
+      for (let i = this.radarPings.length - 1; i >= 0; i--) {
+        this.radarPings[i].life--;
+        if (this.radarPings[i].life <= 0) this.radarPings.splice(i, 1);
+      }
       for (let i = this.particles.length - 1; i >= 0; i--) {
         this.particles[i].update();
         if (this.particles[i].life <= 0) this.particles.splice(i, 1);
@@ -3932,6 +5586,8 @@ class AstroStrataEngine {
         this.floatTexts[i].update();
         if (this.floatTexts[i].life <= 0) this.floatTexts.splice(i, 1);
       }
+
+      this.checkMissions();
     }
   }
 
@@ -3939,198 +5595,374 @@ class AstroStrataEngine {
   // COMPLETE SCI-FI GLASSMORPHISM DRAW PASS
   // ===========================================================================
 
+  _drawControlsModal() {
+    const px = SCREEN_WIDTH / 2 - 390;
+    const py = 70;
+    const pw = 780;
+    const ph = 580;
+
+    this._drawGlassPanel(px, py, pw, ph, COLOR_CYAN, 14, 52);
+
+    this.ctx.fillStyle = COLOR_GOLD;
+    this.ctx.font = "bold 20px system-ui, -apple-system, sans-serif";
+    this.ctx.textAlign = "left";
+    this.ctx.fillText("EXPEDITION CONTROLS & SURVIVAL GUIDE", px + 24, py + 34);
+
+    const closeBtn = { x: SCREEN_WIDTH / 2 + 348, y: 80, w: 30, h: 30 };
+    const closeHov = this._isHovered(closeBtn.x, closeBtn.y, closeBtn.w, closeBtn.h);
+    this._drawButton(closeBtn.x, closeBtn.y, closeBtn.w, closeBtn.h, "✕", COLOR_HP, closeHov, false, 14);
+
+    const col1X = px + 26;
+    const col2X = px + 402;
+    const colW = 352;
+
+    this._drawGlassPanel(col1X, py + 68, colW, 224, "#3a4b68", 8, 28, false);
+    this.ctx.fillStyle = COLOR_GOLD;
+    this.ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+    this.ctx.fillText("MOVEMENT & COMBAT", col1X + 14, py + 86);
+
+    const moveRows = [
+      ["A / D or ← / →", "Move horizontally"],
+      ["W / Space / ↑", "Jump & mid-air Double-Jump"],
+      ["Shift / Q", "Kinetic Dash (uses Energy)"],
+      ["Left Click (Hold)", "Mine blocks / Attack enemies"],
+      ["Right Click", "Place block / Interact / Use item"],
+      ["R-Click Warp", "Teleport using Warp Grapple"]
+    ];
+    let ry = py + 112;
+    for (const [key, desc] of moveRows) {
+      this.ctx.fillStyle = COLOR_CYAN;
+      this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(key, col1X + 14, ry);
+      this.ctx.fillStyle = "#c8d4e8";
+      this.ctx.font = "12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(desc, col1X + 146, ry);
+      ry += 28;
+    }
+
+    this._drawGlassPanel(col2X, py + 68, colW, 224, "#3a4b68", 8, 28, false);
+    this.ctx.fillStyle = COLOR_GOLD;
+    this.ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+    this.ctx.fillText("SHORTCUTS & TOOLS", col2X + 14, py + 86);
+
+    const toolRows = [
+      ["1 - 0 / Scroll", "Select Hotbar Slot"],
+      ["E / I", "Open Workshop & Fabrication"],
+      ["F", "Quick-place Torch at cursor"],
+      ["H", "Quick-use Health / Shield Flask"],
+      ["M", "Toggle Tactical Minimap"],
+      ["Esc / P", "Pause / Close active window"]
+    ];
+    ry = py + 112;
+    for (const [key, desc] of toolRows) {
+      this.ctx.fillStyle = COLOR_CYAN;
+      this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(key, col2X + 14, ry);
+      this.ctx.fillStyle = "#c8d4e8";
+      this.ctx.font = "12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(desc, col2X + 128, ry);
+      ry += 28;
+    }
+
+    this._drawGlassPanel(col1X, py + 308, pw - 52, 196, "#3a4b68", 8, 28, false);
+    this.ctx.fillStyle = COLOR_EXP;
+    this.ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+    this.ctx.fillText("PLANETARY SURVIVAL BRIEFING", col1X + 14, py + 326);
+
+    const tips = [
+      "• MISSIONS: Follow the active Objective Card on your top-left HUD for XP & gear rewards.",
+      "• STATIONS: Stand near a placed Workbench, Stone Furnace, Assembler, Launchpad, or Collider to unlock recipes.",
+      "• RADIANT & CAVE DEPTH: Craft and drop Torches (F) when descending — surface sky dims past crust strata.",
+      "• CHECKPOINTS & LOOT: Right-click a Holo-Terminal to set a respawn beacon; right-click gold chests for loot.",
+      "• OFF-WORLD FLIGHTS: Place an Aerospace Launchpad and right-click it to open the Tier 1–15 Star Map."
+    ];
+    let ty = py + 354;
+    for (const tip of tips) {
+      this.ctx.fillStyle = "#d5dfef";
+      this.ctx.font = "12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(tip, col1X + 14, ty);
+      ty += 29;
+    }
+
+    const backBtn = { x: SCREEN_WIDTH / 2 - 90, y: 590, w: 180, h: 42 };
+    const backHov = this._isHovered(backBtn.x, backBtn.y, backBtn.w, backBtn.h);
+    this._drawButton(backBtn.x, backBtn.y, backBtn.w, backBtn.h, "BACK", COLOR_CYAN, backHov, false, 14);
+    return closeHov || backHov;
+  }
+
   draw() {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.ctx.textBaseline = "alphabetic";
+    let cursor = (this.state === "PLAYING") ? "crosshair" : "default";
 
     this.ctx.fillStyle = COLOR_BG_DARK;
     this.ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
 
     // 1. Menu State
     if (this.state === "MENU") {
-      this.ctx.strokeStyle = "rgba(90, 220, 255, 0.05)";
-      this.ctx.lineWidth = 1;
-      for (let gx = 0; gx < SCREEN_WIDTH; gx += 64) {
-        this.ctx.beginPath(); this.ctx.moveTo(gx, 0); this.ctx.lineTo(gx, SCREEN_HEIGHT); this.ctx.stroke();
-      }
-      for (let gy = 0; gy < SCREEN_HEIGHT; gy += 64) {
-        this.ctx.beginPath(); this.ctx.moveTo(0, gy); this.ctx.lineTo(SCREEN_WIDTH, gy); this.ctx.stroke();
-      }
-
-      this._drawGlassPanel(SCREEN_WIDTH / 2 - 310, 145, 620, 260, COLOR_GOLD, 16, 54);
+      this._drawMenuBackdrop();
+      this._drawGlassPanel(SCREEN_WIDTH / 2 - 330, 105, 660, 310, COLOR_GOLD, 16, 56);
 
       this.ctx.fillStyle = COLOR_GOLD;
       this.ctx.font = "bold 32px system-ui, -apple-system, sans-serif";
       this.ctx.textAlign = "center";
-      this.ctx.fillText("ASTROSTRATA: REIGNITION", SCREEN_WIDTH / 2, 184);
+      this.ctx.fillText("ASTROSTRATA: REIGNITION", SCREEN_WIDTH / 2, 146);
 
       this.ctx.fillStyle = COLOR_CYAN;
       this.ctx.font = "14px system-ui, -apple-system, sans-serif";
-      this.ctx.fillText("Stratum Geology  ·  Planetary Dynamos  ·  Interplanetary Aerospace", SCREEN_WIDTH / 2, 245);
+      this.ctx.fillText("Stratum Geology  ·  Planetary Dynamos  ·  Interplanetary Aerospace", SCREEN_WIDTH / 2, 204);
 
-      const b1 = { x: SCREEN_WIDTH / 2 - 160, y: 310, w: 320, h: 48 };
-      this._drawGlassPanel(b1.x, b1.y, b1.w, b1.h, COLOR_GOLD, 8);
-      this.ctx.fillStyle = COLOR_WHITE;
-      this.ctx.font = "bold 15px system-ui, -apple-system, sans-serif";
-      this.ctx.fillText("ENTER EXPEDITION / SECTORS", SCREEN_WIDTH / 2, 340);
+      this.ctx.fillStyle = "#9fb0cb";
+      this.ctx.font = "12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText("Mine strata, forge tech, conquer 15 planetary tiers, and ignite the Planetary Dynamo.", SCREEN_WIDTH / 2, 232);
 
-      this.ctx.fillStyle = "#606880";
-      this.ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+      const bEnter = { x: SCREEN_WIDTH / 2 - 175, y: 270, w: 350, h: 50 };
+      const bCtrl = { x: SCREEN_WIDTH / 2 - 175, y: 334, w: 170, h: 42 };
+      const bAudio = { x: SCREEN_WIDTH / 2 + 5, y: 334, w: 170, h: 42 };
+
+      const hEnter = this._isHovered(bEnter.x, bEnter.y, bEnter.w, bEnter.h);
+      const hCtrl = this._isHovered(bCtrl.x, bCtrl.y, bCtrl.w, bCtrl.h);
+      const hAudio = this._isHovered(bAudio.x, bAudio.y, bAudio.w, bAudio.h);
+      if (hEnter || hCtrl || hAudio) cursor = "pointer";
+
+      this._drawButton(bEnter.x, bEnter.y, bEnter.w, bEnter.h, "ENTER EXPEDITION / SECTORS", COLOR_GOLD, hEnter, false, 15);
+      this._drawButton(bCtrl.x, bCtrl.y, bCtrl.w, bCtrl.h, "CONTROLS & GUIDE", COLOR_CYAN, hCtrl, false, 12);
+      this._drawButton(bAudio.x, bAudio.y, bAudio.w, bAudio.h, `AUDIO: ${this.sound.muted ? "MUTED" : "ON"}`, this.sound.muted ? COLOR_HP : COLOR_EXP, hAudio, false, 12);
+
+      this.ctx.fillStyle = "#6c7a96";
+      this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
       this.ctx.textAlign = "left";
-      this.ctx.fillText(VERSION_STRING, 24, SCREEN_HEIGHT - 24);
+      this.ctx.fillText(VERSION_STRING, 24, SCREEN_HEIGHT - 22);
+
+      this.ctx.textAlign = "right";
+      this.ctx.fillStyle = "#7e8da8";
+      this.ctx.font = "12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText("WASD Move · Space Double-Jump · Shift Dash · F Torch · E Workshop", SCREEN_WIDTH - 24, SCREEN_HEIGHT - 22);
+      this.ctx.textAlign = "left";
+
+      this.canvas.style.cursor = cursor;
+      return;
+    }
+
+    // 1b. Controls State when accessed from Menu (before player exists)
+    if (this.state === "CONTROLS" && !this.player) {
+      this._drawMenuBackdrop();
+      if (this._drawControlsModal()) cursor = "pointer";
+      this.canvas.style.cursor = cursor;
       return;
     }
 
     // 2. World Select State
     if (this.state === "WORLD_SELECT") {
-      this._drawGlassPanel(SCREEN_WIDTH / 2 - 360, 24, 720, SCREEN_HEIGHT - 48, COLOR_CYAN, 14, 52);
+      this._drawMenuBackdrop();
+      this._drawGlassPanel(SCREEN_WIDTH / 2 - 365, 22, 730, SCREEN_HEIGHT - 44, COLOR_CYAN, 14, 58);
 
       this.ctx.fillStyle = COLOR_GOLD;
       this.ctx.font = "bold 24px system-ui, -apple-system, sans-serif";
       this.ctx.textAlign = "center";
-      this.ctx.fillText("EXPEDITION SECTOR ARCHIVE", SCREEN_WIDTH / 2, 58);
+      this.ctx.fillText("EXPEDITION SECTOR ARCHIVE", SCREEN_WIDTH / 2, 60);
+
+      if (this.worldsList.length > 5) {
+        const maxWScroll = Math.max(0, this.worldsList.length - 5);
+        const upRect = { x: SCREEN_WIDTH / 2 + 286, y: 40, w: 32, h: 30 };
+        const dnRect = { x: SCREEN_WIDTH / 2 + 324, y: 40, w: 32, h: 30 };
+        const upHov = this.worldScrollOffset > 0 && this._isHovered(upRect.x, upRect.y, upRect.w, upRect.h);
+        const dnHov = this.worldScrollOffset < maxWScroll && this._isHovered(dnRect.x, dnRect.y, dnRect.w, dnRect.h);
+        if (upHov || dnHov) cursor = "pointer";
+        this._drawButton(upRect.x, upRect.y, upRect.w, upRect.h, "▲", COLOR_CYAN, upHov, this.worldScrollOffset <= 0, 12);
+        this._drawButton(dnRect.x, dnRect.y, dnRect.w, dnRect.h, "▼", COLOR_CYAN, dnHov, this.worldScrollOffset >= maxWScroll, 12);
+      }
 
       if (this.worldsList.length === 0) {
-        this.ctx.fillStyle = "#8892b0";
+        this.ctx.fillStyle = "#95a3bd";
         this.ctx.font = "16px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText("No sectors established. Tap 'CREATE SECTOR' or 'ENTER SECTOR' below.", SCREEN_WIDTH / 2, 240);
+        this.ctx.fillText("No sectors established yet.", SCREEN_WIDTH / 2, 270);
+        this.ctx.fillStyle = COLOR_CYAN;
+        this.ctx.font = "13px system-ui, -apple-system, sans-serif";
+        this.ctx.fillText("Click 'CREATE SECTOR' or 'ENTER SECTOR' below to launch a new world.", SCREEN_WIDTH / 2, 300);
       } else {
-        for (let i = 0; i < Math.min(5, this.worldsList.length); i++) {
-          const w = this.worldsList[i];
-          const cardY = 110 + i * 72;
-          const isSelected = (i === this.selectedWorldIdx);
+        const visibleCount = Math.min(5, Math.max(0, this.worldsList.length - this.worldScrollOffset));
+        for (let idx = 0; idx < visibleCount; idx++) {
+          const realIdx = this.worldScrollOffset + idx;
+          const w = this.worldsList[realIdx];
+          const cardX = SCREEN_WIDTH / 2 - 340;
+          const cardY = 104 + idx * 96;
+          const isSelected = (realIdx === this.selectedWorldIdx);
+          const cardHov = this._isHovered(cardX, cardY, 680, 82);
+          if (cardHov) cursor = "pointer";
 
-          this._drawGlassPanel(SCREEN_WIDTH / 2 - 320, cardY, 640, 62, isSelected ? COLOR_GOLD : "#3b4966", 8);
+          this._drawGlassPanel(cardX, cardY, 680, 82, isSelected ? COLOR_GOLD : cardHov ? COLOR_CYAN : "#3b4966", 8, 0, false);
+
+          const pMeta = PLANET_DATA[w.planet] || PLANET_DATA["Earth"];
+          const orbColor = BLOCK_DATA[pMeta.surface_block]?.color || pMeta.sky_color || COLOR_CYAN;
+          this.ctx.fillStyle = orbColor;
+          this.ctx.beginPath();
+          this.ctx.arc(cardX + 34, cardY + 41, 16, 0, Math.PI * 2);
+          this.ctx.fill();
+          this.ctx.strokeStyle = isSelected ? COLOR_GOLD : "rgba(255,255,255,0.28)";
+          this.ctx.lineWidth = 2;
+          this.ctx.stroke();
 
           this.ctx.fillStyle = isSelected ? COLOR_GOLD : COLOR_WHITE;
           this.ctx.font = "bold 16px system-ui, -apple-system, sans-serif";
           this.ctx.textAlign = "left";
-          this.ctx.fillText(w.name, SCREEN_WIDTH / 2 - 300, cardY + 26);
+          this.ctx.fillText(w.name, cardX + 66, cardY + 30);
 
           this.ctx.fillStyle = COLOR_CYAN;
           this.ctx.font = "12px system-ui, -apple-system, sans-serif";
-          this.ctx.fillText(`Class: ${w.pClass}  |  Planet: ${w.planet}  |  Saved: ${w.savedAt}`, SCREEN_WIDTH / 2 - 300, cardY + 46);
+          this.ctx.fillText(`Class: ${w.pClass}  ·  Planet: ${pMeta.name || w.planet}  ·  Saved: ${w.savedAt}`, cardX + 66, cardY + 52);
 
           if (w.level) {
             this.ctx.fillStyle = COLOR_EXP;
             this.ctx.textAlign = "right";
             this.ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
-            this.ctx.fillText(`LVL ${w.level}`, SCREEN_WIDTH / 2 + 300, cardY + 36);
+            this.ctx.fillText(`LVL ${w.level}`, cardX + 550, cardY + 46);
           }
+
+          const playBtn = { x: cardX + 566, y: cardY + 21, w: 94, h: 40 };
+          const playHov = this._isHovered(playBtn.x, playBtn.y, playBtn.w, playBtn.h);
+          this._drawButton(playBtn.x, playBtn.y, playBtn.w, playBtn.h, "PLAY", isSelected ? COLOR_GOLD : COLOR_CYAN, playHov, false, 13);
         }
       }
 
+      this.ctx.fillStyle = "#8a99b5";
+      this.ctx.font = "12px system-ui, -apple-system, sans-serif";
+      this.ctx.textAlign = "center";
+      this.ctx.fillText("Click a card to select · Click PLAY or double-click a sector to deploy", SCREEN_WIDTH / 2, 606);
+
       const hasWorlds = this.worldsList.length > 0;
       const buttons = [
-        { label: "ENTER SECTOR", x: SCREEN_WIDTH / 2 - 330, w: 155, active: true, color: COLOR_GOLD },
-        { label: "CREATE SECTOR", x: SCREEN_WIDTH / 2 - 165, w: 155, active: true, color: COLOR_CYAN },
-        { label: "DELETE", x: SCREEN_WIDTH / 2 + 5, w: 150, active: hasWorlds, color: COLOR_HP },
-        { label: "MAIN MENU", x: SCREEN_WIDTH / 2 + 165, w: 155, active: true, color: COLOR_WHITE }
+        { label: "ENTER SECTOR", x: SCREEN_WIDTH / 2 - 340, w: 162, disabled: false, color: COLOR_GOLD },
+        { label: "CREATE SECTOR", x: SCREEN_WIDTH / 2 - 168, w: 162, disabled: false, color: COLOR_CYAN },
+        { label: this.deleteConfirmPending ? "CONFIRM DELETE?" : "DELETE", x: SCREEN_WIDTH / 2 + 4, w: 162, disabled: !hasWorlds, color: COLOR_HP },
+        { label: "MAIN MENU", x: SCREEN_WIDTH / 2 + 176, w: 164, disabled: false, color: "#9eb0cc" }
       ];
 
       for (const btn of buttons) {
-        this._drawGlassPanel(btn.x, SCREEN_HEIGHT - 80, btn.w, 44, btn.active ? btn.color : "#2c3242", 6);
-        this.ctx.fillStyle = btn.active ? btn.color : "#555e72";
-        this.ctx.textAlign = "center";
-        this.ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(btn.label, btn.x + btn.w / 2, SCREEN_HEIGHT - 53);
+        const hov = !btn.disabled && this._isHovered(btn.x, 626, btn.w, 44);
+        if (hov) cursor = "pointer";
+        this._drawButton(btn.x, 626, btn.w, 44, btn.label, btn.color, hov, btn.disabled, 12);
       }
+      this.ctx.textAlign = "left";
+      this.canvas.style.cursor = cursor;
       return;
     }
 
     // 3. Create World State
     if (this.state === "CREATE_WORLD") {
-      this._drawGlassPanel(SCREEN_WIDTH / 2 - 320, 30, 640, 565, COLOR_GOLD, 14, 52);
+      this._drawMenuBackdrop();
+      this._drawGlassPanel(SCREEN_WIDTH / 2 - 360, 28, 720, 580, COLOR_GOLD, 14, 54);
 
       this.ctx.fillStyle = COLOR_GOLD;
       this.ctx.font = "bold 24px system-ui, -apple-system, sans-serif";
       this.ctx.textAlign = "center";
-      this.ctx.fillText("INITIALIZE SECTOR PROFILE", SCREEN_WIDTH / 2, 64);
+      this.ctx.fillText("INITIALIZE SECTOR PROFILE", SCREEN_WIDTH / 2, 62);
 
       this.ctx.fillStyle = COLOR_CYAN;
       this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
-      this.ctx.fillText("SECTOR DESIGNATION:", SCREEN_WIDTH / 2, 162);
+      this.ctx.fillText("SECTOR DESIGNATION", SCREEN_WIDTH / 2, 114);
 
-      this._drawGlassPanel(SCREEN_WIDTH / 2 - 200, 175, 400, 44, this.nameInputActive ? COLOR_GOLD : "#44506c", 6);
+      const nameBox = { x: SCREEN_WIDTH / 2 - 210, y: 128, w: 420, h: 46 };
+      const nameHov = this._isHovered(nameBox.x, nameBox.y, nameBox.w, nameBox.h);
+      if (nameHov) cursor = "text";
+      this._drawGlassPanel(nameBox.x, nameBox.y, nameBox.w, nameBox.h, this.nameInputActive ? COLOR_GOLD : nameHov ? COLOR_CYAN : "#44506c", 6, 0, false);
+
+      const blink = this.nameInputActive && (Math.floor(this.uiTick / 25) % 2 === 0);
       this.ctx.fillStyle = COLOR_WHITE;
       this.ctx.font = "bold 16px system-ui, -apple-system, sans-serif";
-      this.ctx.fillText(this.inputWorldName + (this.nameInputActive ? "_" : ""), SCREEN_WIDTH / 2, 203);
+      this.ctx.fillText(this.inputWorldName + (blink ? "|" : ""), SCREEN_WIDTH / 2, 157);
+
+      this.ctx.fillStyle = COLOR_CYAN;
+      this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText("CHOOSE SPECIALIST CLASS", SCREEN_WIDTH / 2, 198);
 
       const clist = Object.keys(CLASSES);
       for (let i = 0; i < clist.length; i++) {
         const cname = clist[i];
         const cstats = CLASSES[cname];
-        const cardX = SCREEN_WIDTH / 2 - 260 + i * 135;
+        const cardX = SCREEN_WIDTH / 2 - 325 + i * 166;
+        const cardY = 214;
+        const cardW = 152;
+        const cardH = 256;
         const isSel = (this.selectedCreateClass === cname);
+        const cardHov = this._isHovered(cardX, cardY, cardW, cardH);
+        if (cardHov) cursor = "pointer";
 
-        this._drawGlassPanel(cardX, 275, 120, 180, isSel ? COLOR_GOLD : "#3b4760", 8, 38);
+        this._drawGlassPanel(cardX, cardY, cardW, cardH, isSel ? COLOR_GOLD : cardHov ? COLOR_CYAN : "#3b4760", 8, 38, false);
 
         this.ctx.fillStyle = cstats.color;
         this.ctx.font = "bold 15px system-ui, -apple-system, sans-serif";
         this.ctx.textAlign = "center";
-        this.ctx.fillText(cname, cardX + 60, 300);
+        this.ctx.fillText(cname, cardX + cardW / 2, cardY + 25);
+
+        this.drawItemIcon(this.ctx, cstats.weapon, cardX + cardW / 2 - 16, cardY + 46, 32, 32);
 
         this.ctx.fillStyle = COLOR_WHITE;
+        this.ctx.font = "12px system-ui, -apple-system, sans-serif";
+        this.ctx.fillText(`HP: ${cstats.hp}   DMG: ${cstats.dmg}`, cardX + cardW / 2, cardY + 100);
+        this.ctx.fillText(`SPD: ${cstats.speed}   MINE: ${cstats.mine_speed}x`, cardX + cardW / 2, cardY + 120);
+
+        this.ctx.fillStyle = COLOR_GOLD;
+        this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+        this.ctx.fillText(cstats.weapon, cardX + cardW / 2, cardY + 148);
+
+        this.ctx.fillStyle = "#aebbd1";
+        const perkLines = this._wrapText(cstats.perk || "", cardW - 18, "11px system-ui, -apple-system, sans-serif");
         this.ctx.font = "11px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(`HP: ${cstats.hp}`, cardX + 60, 340);
-        this.ctx.fillText(`DMG: ${cstats.dmg}`, cardX + 60, 362);
-        this.ctx.fillText(`SPD: ${cstats.speed}`, cardX + 60, 384);
-        this.ctx.fillStyle = COLOR_CYAN;
-        this.ctx.fillText(`MINE: ${cstats.mine_speed}x`, cardX + 60, 408);
-        this.ctx.fillStyle = "#9aa5b8";
-        this.ctx.font = "10px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(cstats.weapon, cardX + 60, 436);
-      }
+        let py = cardY + 174;
+        for (const pl of perkLines.slice(0, 3)) {
+          this.ctx.fillText(pl, cardX + cardW / 2, py);
+          py += 16;
+        }
 
-      this._drawGlassPanel(SCREEN_WIDTH / 2 - 220, 515, 220, 54, COLOR_GOLD, 8);
-      this.ctx.fillStyle = COLOR_GOLD;
-      this.ctx.font = "bold 15px system-ui, -apple-system, sans-serif";
-      this.ctx.textAlign = "center";
-      this.ctx.fillText("LAUNCH SECTOR", SCREEN_WIDTH / 2 - 110, 547);
-
-      this._drawGlassPanel(SCREEN_WIDTH / 2 + 10, 515, 210, 54, "#4a5670", 8);
-      this.ctx.fillStyle = COLOR_WHITE;
-      this.ctx.fillText("CANCEL", SCREEN_WIDTH / 2 + 115, 547);
-      return;
-    }
-
-    if (!this.player) return;
-
-    // 4. World & Entity Render Pass
-// 4. World & Entity Render Pass
-    // 4. World & Entity Render Pass
-    // 4. World & Entity Render Pass
-    const skyColor = PLANET_DATA[this.world.current_planet]?.sky_color || "#87c3f5";
-    this.ctx.fillStyle = skyColor;
-    this.ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-
-    const minTx = Math.max(0, Math.floor(this.camX / TILE_SIZE));
-    const maxTx = Math.min(this.world.width, Math.ceil((this.camX + SCREEN_WIDTH) / TILE_SIZE));
-    const minTy = Math.max(0, Math.floor(this.camY / TILE_SIZE));
-    const maxTy = Math.min(this.world.height, Math.ceil((this.camY + SCREEN_HEIGHT) / TILE_SIZE));
-
-    for (let x = minTx; x < maxTx; x++) {
-      // Find the first true ceiling/block blocking the sky in this column
-      let ceilingY = -1;
-      for (let scanY = 0; scanY < this.world.height; scanY++) {
-        const bt = this.world.getTile(x, scanY);
-        // Only solid rock/soil blocks create an underground cave ceiling
-        // Leaves, wood, lanterns, torches and transparent blocks do NOT block the sky
-        if (bt !== AIR && bt !== LEAVES && bt !== WOOD && bt !== TORCH && bt !== LANTERN && bt !== GLASS && bt !== BIO_GLASS) {
-          ceilingY = scanY;
-          break;
+        if (isSel) {
+          this.ctx.fillStyle = COLOR_GOLD;
+          this.ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+          this.ctx.fillText("★ SELECTED", cardX + cardW / 2, cardY + cardH - 12);
         }
       }
 
+      const bLaunch = { x: SCREEN_WIDTH / 2 - 220, y: 526, w: 215, h: 52 };
+      const bCancel = { x: SCREEN_WIDTH / 2 + 5, y: 526, w: 215, h: 52 };
+      const hLaunch = this._isHovered(bLaunch.x, bLaunch.y, bLaunch.w, bLaunch.h);
+      const hCancel = this._isHovered(bCancel.x, bCancel.y, bCancel.w, bCancel.h);
+      if (hLaunch || hCancel) cursor = "pointer";
+
+      this._drawButton(bLaunch.x, bLaunch.y, bLaunch.w, bLaunch.h, "LAUNCH SECTOR", COLOR_GOLD, hLaunch, false, 15);
+      this._drawButton(bCancel.x, bCancel.y, bCancel.w, bCancel.h, "CANCEL", "#9eb0cc", hCancel, false, 14);
+      this.ctx.textAlign = "left";
+      this.canvas.style.cursor = cursor;
+      return;
+    }
+
+    if (!this.player) {
+      this.canvas.style.cursor = cursor;
+      return;
+    }
+
+    // 4. World & Entity Render Pass
+    const shakeX = this.screenShake > 0.1 ? (Math.random() - 0.5) * this.screenShake * 1.8 : 0;
+    const shakeY = this.screenShake > 0.1 ? (Math.random() - 0.5) * this.screenShake * 1.8 : 0;
+    const renderCamX = this.camX + shakeX;
+    const renderCamY = this.camY + shakeY;
+
+    this._drawWorldBackground();
+
+    const minTx = Math.max(0, Math.floor(renderCamX / TILE_SIZE));
+    const maxTx = Math.min(this.world.width, Math.ceil((renderCamX + SCREEN_WIDTH) / TILE_SIZE) + 1);
+    const minTy = Math.max(0, Math.floor(renderCamY / TILE_SIZE));
+    const maxTy = Math.min(this.world.height, Math.ceil((renderCamY + SCREEN_HEIGHT) / TILE_SIZE) + 1);
+
+    for (let x = minTx; x < maxTx; x++) {
+      const ceilingY = this.world.getSurfaceY(x);
       for (let y = minTy; y < maxTy; y++) {
-        const dx = Math.floor(x * TILE_SIZE - this.camX);
-        const dy = Math.floor(y * TILE_SIZE - this.camY);
+        const dx = Math.floor(x * TILE_SIZE - renderCamX);
+        const dy = Math.floor(y * TILE_SIZE - renderCamY);
         const t = this.world.getTile(x, y);
 
         if (t === AIR) {
-          // If there is a solid ground ceiling above this air tile, it is inside an underground cave!
           if (ceilingY !== -1 && y > ceilingY) {
-            this.ctx.fillStyle = "#10131c";
+            this.ctx.fillStyle = "#0d111a";
             this.ctx.fillRect(dx, dy, TILE_SIZE, TILE_SIZE);
           }
         } else {
@@ -4145,25 +5977,35 @@ class AstroStrataEngine {
       }
     }
 
-    for (const e of this.enemies) e.draw(this.ctx, this.camX, this.camY);
-    this.player.draw(this.ctx, this.camX, this.camY, this.atlas);
-    for (const p of this.projectiles) p.draw(this.ctx, this.camX, this.camY);
-    for (const pt of this.particles) pt.draw(this.ctx, this.camX, this.camY);
-    for (const ft of this.floatTexts) ft.draw(this.ctx, this.camX, this.camY);
+    for (const e of this.enemies) e.draw(this.ctx, renderCamX, renderCamY);
+    this.player.draw(this.ctx, renderCamX, renderCamY, this.atlas);
+    for (const p of this.projectiles) p.draw(this.ctx, renderCamX, renderCamY);
+    for (const pt of this.particles) pt.draw(this.ctx, renderCamX, renderCamY);
 
-    this.lighting.render(this.ctx, this.player, this.world, this.camX, this.camY);
+    this.lighting.render(this.ctx, this.player, this.world, renderCamX, renderCamY, this.projectiles);
+
+    // Post-lighting combat & telemetry effects (remain vivid in dark caves)
+    for (const sl of this.slashEffects) sl.draw(this.ctx, renderCamX, renderCamY);
+    for (const sw of this.shockwaves) sw.draw(this.ctx, renderCamX, renderCamY);
+    if (this.radarPings.length > 0) {
+      this.ctx.save();
+      this.ctx.translate(this.camX - renderCamX, this.camY - renderCamY);
+      this._drawRadarPings();
+      this.ctx.restore();
+    }
+    for (const ft of this.floatTexts) ft.draw(this.ctx, renderCamX, renderCamY);
 
     // 5. Smart Aim Reticle & Geological HUD
     const aim = this.getAimTarget();
-    if (aim) {
+    if (aim && this.state === "PLAYING") {
       const maxReach = (this.player.inv.countItem("Magnetosphere Ring") > 0) ? 245 : 180;
       const pDist = Math.hypot(
         (aim.tx * TILE_SIZE + 16) - (this.player.x + this.player.w / 2),
         (aim.ty * TILE_SIZE + 16) - (this.player.y + this.player.h / 2)
       );
       const inReach = pDist <= maxReach;
-      const rDx = Math.floor(aim.tx * TILE_SIZE - this.camX);
-      const rDy = Math.floor(aim.ty * TILE_SIZE - this.camY);
+      const rDx = Math.floor(aim.tx * TILE_SIZE - renderCamX);
+      const rDy = Math.floor(aim.ty * TILE_SIZE - renderCamY);
 
       const sel = this.player.inv.getSelected();
       const idata = sel ? (ITEM_DEFINITIONS[sel.item] || {}) : {};
@@ -4196,31 +6038,33 @@ class AstroStrataEngine {
 
       if (targetTile !== AIR && BLOCK_DATA[targetTile]) {
         const bdata = BLOCK_DATA[targetTile];
-        const hx = SCREEN_WIDTH - 294;
-        const hy = 66;
-        this._drawGlassPanel(hx, hy, 276, 90, COLOR_GOLD, 8, 26);
+        const hx = 990;
+        const hy = this.showMinimap ? 172 : 52;
+        this._drawGlassPanel(hx, hy, 276, 96, COLOR_GOLD, 8, 28, false);
+
+        this.drawItemIcon(this.ctx, targetTile, hx + 8, hy + 4, 20, 20);
 
         this.ctx.fillStyle = COLOR_GOLD;
         this.ctx.textAlign = "left";
         this.ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(bdata.name, hx + 12, hy + 18);
+        this.ctx.fillText(bdata.name, hx + 34, hy + 19);
 
         const evalInfo = evaluateMiningInteraction(this.player, targetTile);
         this.ctx.fillStyle = evalInfo.canDrop ? COLOR_EXP : COLOR_HP;
         this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(`Mohs ${bdata.mohs}  ·  ${evalInfo.msg}`, hx + 12, hy + 42);
+        this.ctx.fillText(`Mohs ${bdata.mohs}  ·  ${evalInfo.msg}`, hx + 12, hy + 44);
 
         this.ctx.fillStyle = COLOR_CYAN;
         this.ctx.font = "11px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(`Req: ${bdata.req_tool} (${TIER_NAMES[bdata.req_tier]})`, hx + 12, hy + 58);
+        this.ctx.fillText(`Req: ${bdata.req_tool} (${TIER_NAMES[bdata.req_tier]})`, hx + 12, hy + 62);
 
         const curDmg = dmg || 0.0;
         const pct = Math.min(1.0, curDmg / bdata.hardness);
         this._drawSegmentedBar(
           hx + 12,
-          hy + 66,
+          hy + 71,
           252,
-          14,
+          15,
           pct,
           "#ffe259",
           "#ffa751",
@@ -4230,12 +6074,11 @@ class AstroStrataEngine {
       }
     }
 
-    // 6. Top Telemetry & Health HUD
-    // 6. Top Telemetry & Health HUD
+    // 6. Top Telemetry, Vitals, Mission Tracker & Desktop Toolbar
     const pTx = Math.floor((this.player.x + this.player.w / 2) / TILE_SIZE);
     const pTy = Math.floor(this.player.y / TILE_SIZE);
     const layer = World.getLayerInfo(pTy, pTx, this.world);
-    this._drawGlassPanel(SCREEN_WIDTH / 2 - 150, 12, 300, 68, COLOR_CYAN, 10, 24);
+    this._drawGlassPanel(SCREEN_WIDTH / 2 - 155, 12, 310, 68, COLOR_CYAN, 10, 24);
 
     this.ctx.fillStyle = COLOR_GOLD;
     this.ctx.textAlign = "center";
@@ -4247,19 +6090,11 @@ class AstroStrataEngine {
     this.ctx.fillText(`Depth: ${layer.depth} m   |   ${layer.pressure}`, SCREEN_WIDTH / 2, 50);
 
     this.ctx.fillStyle = COLOR_CYAN;
-    this.ctx.fillText(`Thermal Environment: ${layer.temp}`, SCREEN_WIDTH / 2, 68);
+    this.ctx.fillText(`Thermal: ${layer.temp}`, SCREEN_WIDTH / 2, 68);
     this.ctx.textAlign = "left";
 
-    if (this.gameWon) {
-      this._drawGlassPanel(SCREEN_WIDTH / 2 - 190, 86, 380, 28, COLOR_GOLD, 6);
-      this.ctx.fillStyle = COLOR_GOLD;
-      this.ctx.textAlign = "center";
-      this.ctx.font = "bold 12px system-ui, sans-serif";
-      this.ctx.fillText("★ PLANETARY DYNAMO IGNITED — VICTORY! ★", SCREEN_WIDTH / 2, 104);
-      this.ctx.textAlign = "left";
-    }
-
-    this._drawGlassPanel(14, 12, 290, 66, "#3b4b68", 8);
+    // Top-left Vitals Card
+    this._drawGlassPanel(14, 12, 294, 86, "#3b4b68", 8, 0, false);
 
     this._drawSegmentedBar(
       24,
@@ -4275,7 +6110,19 @@ class AstroStrataEngine {
 
     this._drawSegmentedBar(
       24,
-      44,
+      43,
+      185,
+      12,
+      this.player.energy / this.player.max_energy,
+      "#38c9ff",
+      "#1565c0",
+      8,
+      `ENG ${Math.floor(this.player.energy)} / ${this.player.max_energy}`
+    );
+
+    this._drawSegmentedBar(
+      24,
+      60,
       185,
       14,
       this.player.xp / this.player.xp_next,
@@ -4299,16 +6146,141 @@ class AstroStrataEngine {
     this.ctx.fillStyle = "#b8c6db";
     this.ctx.fillText(`DEF +${totalDef}`, 218, 64);
 
+    if (this.mineStreak >= 3) {
+      this.ctx.fillStyle = COLOR_GOLD;
+      this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(`STREAK x${this.mineStreak}`, 218, 82);
+    }
+
+    // Active Buff & Environmental Hazard Pills
+    let leftHudY = 104;
+    if (this.player.speedBuffTimer > 0) {
+      this._drawGlassPanel(14, leftHudY, 294, 22, COLOR_EXP, 4, 0, false);
+      this.ctx.fillStyle = COLOR_EXP;
+      this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(`HYPER-SPEED +50%  (${Math.ceil(this.player.speedBuffTimer / 60)}s)`, 24, leftHudY + 15);
+      leftHudY += 26;
+    }
+
+    const activeHazard = this.getActiveHazardStatus();
+    if (activeHazard) {
+      const hazCol = activeHazard.safe ? COLOR_EXP : COLOR_HP;
+      this._drawGlassPanel(14, leftHudY, 294, 22, hazCol, 4, 0, false);
+      this.ctx.fillStyle = hazCol;
+      this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(`${activeHazard.safe ? "SAFE" : "HAZARD"}: ${activeHazard.label}`, 24, leftHudY + 15);
+      leftHudY += 26;
+    }
+
+    // Active Mission Objective Card
+    const activeMission = MISSIONS.find(m => !this.completedMissions.includes(m.id));
+    this._drawGlassPanel(14, leftHudY, 294, 62, activeMission ? COLOR_CYAN : COLOR_GOLD, 8, 0, false);
+    this.ctx.fillStyle = COLOR_GOLD;
+    this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+    const doneCount = this.completedMissions.length;
+    if (activeMission) {
+      this.ctx.fillText(`OBJECTIVE ${doneCount + 1}/${MISSIONS.length}: ${activeMission.title.toUpperCase()}`, 24, leftHudY + 18);
+      this.ctx.fillStyle = COLOR_WHITE;
+      this.ctx.font = "11px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(activeMission.desc, 24, leftHudY + 35);
+      this.ctx.fillStyle = COLOR_EXP;
+      this.ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(`Reward: ${activeMission.rewardText}`, 24, leftHudY + 52);
+    } else {
+      this.ctx.fillText(`ALL ${MISSIONS.length} OBJECTIVES COMPLETE`, 24, leftHudY + 20);
+      this.ctx.fillStyle = COLOR_EXP;
+      this.ctx.font = "11px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText("Continue exploring the cosmos & building!", 24, leftHudY + 42);
+    }
+
+    // Dynamic Center Stacked Banners (Victory, Boss HP, Mission Toast, Save Toast)
+    let centerBannerY = 86;
+    if (this.gameWon) {
+      this._drawGlassPanel(SCREEN_WIDTH / 2 - 190, centerBannerY, 380, 26, COLOR_GOLD, 6, 0, false);
+      this.ctx.fillStyle = COLOR_GOLD;
+      this.ctx.textAlign = "center";
+      this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText("★ PLANETARY DYNAMO IGNITED — VICTORY! ★", SCREEN_WIDTH / 2, centerBannerY + 17);
+      this.ctx.textAlign = "left";
+      centerBannerY += 32;
+    }
+
+    const activeBoss = this.enemies.find(e => e.boss);
+    if (activeBoss) {
+      this._drawGlassPanel(SCREEN_WIDTH / 2 - 180, centerBannerY, 360, 34, COLOR_HP, 6, 0, false);
+      this.ctx.fillStyle = COLOR_WHITE;
+      this.ctx.textAlign = "center";
+      this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(`STRATA GUARDIAN BOSS`, SCREEN_WIDTH / 2, centerBannerY + 13);
+      this.ctx.textAlign = "left";
+      this._drawSegmentedBar(
+        SCREEN_WIDTH / 2 - 166,
+        centerBannerY + 18,
+        332,
+        11,
+        Math.max(0, activeBoss.hp) / activeBoss.max_hp,
+        "#ff4b4b",
+        "#990f22",
+        10,
+        `${Math.max(0, Math.floor(activeBoss.hp))} / ${activeBoss.max_hp}`
+      );
+      centerBannerY += 40;
+    }
+
+    if (this.missionToastTimer > 0) {
+      this._drawGlassPanel(SCREEN_WIDTH / 2 - 180, centerBannerY, 360, 38, COLOR_EXP, 6, 0, false);
+      this.ctx.fillStyle = COLOR_EXP;
+      this.ctx.textAlign = "center";
+      this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(`OBJECTIVE COMPLETE: ${this.missionToastTitle}`, SCREEN_WIDTH / 2, centerBannerY + 16);
+      this.ctx.fillStyle = COLOR_GOLD;
+      this.ctx.font = "11px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(`Granted: ${this.missionToastReward}`, SCREEN_WIDTH / 2, centerBannerY + 31);
+      this.ctx.textAlign = "left";
+      centerBannerY += 44;
+    }
+
+    if (this.saveToastTimer > 0) {
+      this._drawGlassPanel(SCREEN_WIDTH / 2 - 105, centerBannerY, 210, 24, COLOR_CYAN, 5, 0, false);
+      this.ctx.fillStyle = COLOR_CYAN;
+      this.ctx.textAlign = "center";
+      this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText("✓ SECTOR CHECKPOINT SAVED", SCREEN_WIDTH / 2, centerBannerY + 16);
+      this.ctx.textAlign = "left";
+    }
+
+    // Top-Right Desktop Toolbar & Minimap
+    if (!this.isTouchDevice) {
+      const tbBtns = [
+        { x: 954, y: 12, w: 80, h: 32, label: "CRAFT [E]", col: COLOR_GOLD },
+        { x: 1040, y: 12, w: 82, h: 32, label: "HEAL [H]", col: COLOR_EXP },
+        { x: 1128, y: 12, w: 66, h: 32, label: "MAP [M]", col: this.showMinimap ? COLOR_CYAN : "#8a99b5" },
+        { x: 1200, y: 12, w: 30, h: 32, label: "?", col: COLOR_CYAN },
+        { x: 1236, y: 12, w: 30, h: 32, label: this.sound.muted ? "✕♪" : "♪", col: this.sound.muted ? COLOR_HP : COLOR_GOLD }
+      ];
+      for (const tb of tbBtns) {
+        const hov = this.state === "PLAYING" && this._isHovered(tb.x, tb.y, tb.w, tb.h);
+        if (hov) cursor = "pointer";
+        this._drawButton(tb.x, tb.y, tb.w, tb.h, tb.label, tb.col, hov, false, 11);
+      }
+    }
+
+    if (this.showMinimap) {
+      this._drawMinimap();
+    }
+
     // 7. Hotbar & Touch Controls (Playing State)
     if (this.state === "PLAYING") {
-      this._drawGlassPanel(SCREEN_WIDTH / 2 - 248, SCREEN_HEIGHT - 66, 496, 56, "#3d4c68", 8);
+      this._drawGlassPanel(SCREEN_WIDTH / 2 - 248, SCREEN_HEIGHT - 68, 496, 56, "#3d4c68", 8, 0, false);
 
       for (let i = 0; i < 10; i++) {
         const bx = SCREEN_WIDTH / 2 - 240 + i * 48;
-        const by = SCREEN_HEIGHT - 60;
+        const by = SCREEN_HEIGHT - 62;
         const slot = this.player.inv.slots[i];
         const isSel = (i === this.player.inv.selectedHotbar);
-        this._drawRaritySlot(bx, by, 44, 44, slot, isSel, `${(i + 1) % 10}`);
+        const isHov = this._isHovered(bx, by, 44, 44);
+        if (isHov) cursor = "pointer";
+        this._drawRaritySlot(bx, by, 44, 44, slot, isSel, `${(i + 1) % 10}`, isHov);
       }
 
       const activeSlot = this.player.inv.getSelected();
@@ -4318,8 +6290,16 @@ class AstroStrataEngine {
         this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
         this.ctx.textAlign = "center";
         this.ctx.fillStyle = rarity.border === "#52607a" ? COLOR_WHITE : rarity.border;
-        this.ctx.fillText(activeName, SCREEN_WIDTH / 2, SCREEN_HEIGHT - 74);
+        this.ctx.fillText(activeName, SCREEN_WIDTH / 2, SCREEN_HEIGHT - 76);
         this.ctx.textAlign = "left";
+      }
+
+      if (!this.isTouchDevice) {
+        this.ctx.fillStyle = "rgba(8, 12, 22, 0.72)";
+        this.ctx.fillRect(10, SCREEN_HEIGHT - 27, 256, 19);
+        this.ctx.fillStyle = "rgba(210, 224, 244, 0.85)";
+        this.ctx.font = "10px system-ui, -apple-system, sans-serif";
+        this.ctx.fillText("[F] Torch · [Shift] Dash · [E] Craft · [Esc] Pause", 16, SCREEN_HEIGHT - 14);
       }
 
       if (this.isTouchDevice) {
@@ -4336,7 +6316,9 @@ class AstroStrataEngine {
             btn.w,
             btn.h,
             isActive ? COLOR_GOLD : "rgba(90, 220, 255, 0.6)",
-            8
+            8,
+            0,
+            false
           );
 
           let displayLabel = btn.label;
@@ -4360,30 +6342,58 @@ class AstroStrataEngine {
       }
     }
 
+
     // 8. Workshop & Inventory Modal
     if (this.state === "INVENTORY") {
-      this._drawGlassPanel(INV_UI_X, INV_UI_Y, 780, 540, COLOR_GOLD, 14, 50);
+      this.ctx.fillStyle = "rgba(4, 7, 14, 0.68)";
+      this.ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+      this._drawGlassPanel(INV_UI_X, INV_UI_Y, INV_UI_W, INV_UI_H, COLOR_GOLD, 14, 48);
 
       this.ctx.fillStyle = COLOR_GOLD;
-      this.ctx.font = "bold 20px system-ui, -apple-system, sans-serif";
+      this.ctx.font = "bold 18px system-ui, -apple-system, sans-serif";
       this.ctx.textAlign = "left";
-      this.ctx.fillText("WORKSHOP & FABRICATION MATRIX", INV_UI_X + 24, INV_UI_Y + 33);
+      this.ctx.fillText("WORKSHOP & FABRICATION", INV_UI_X + 22, INV_UI_Y + 31);
 
-      this._drawGlassPanel(INV_UI_X + 735, INV_UI_Y + 12, 30, 30, COLOR_HP, 5);
-      this.ctx.fillStyle = COLOR_WHITE;
-      this.ctx.font = "bold 15px system-ui, sans-serif";
-      this.ctx.textAlign = "center";
-      this.ctx.fillText("✕", INV_UI_X + 750, INV_UI_Y + 32);
+      // Station Status Pills
+      const stations = [
+        { id: "hand", label: "HAND" },
+        { id: "workbench", label: "BENCH" },
+        { id: "furnace", label: "FORGE" },
+        { id: "assembler", label: "ASSEM" },
+        { id: "launchpad", label: "PAD" },
+        { id: "particle_collider", label: "COLLID" }
+      ];
+      for (let idx = 0; idx < stations.length; idx++) {
+        const st = stations[idx];
+        const sx = INV_UI_X + 388 + idx * 66;
+        const sy = INV_UI_Y + 12;
+        const ok = this.checkStationOk(st.id);
+        const col = ok ? (st.id === "hand" ? COLOR_CYAN : COLOR_EXP) : "#3c485e";
+        this._drawGlassPanel(sx, sy, 62, 24, col, 4, 0, false);
+        this.ctx.fillStyle = ok ? col : "#65718a";
+        this.ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+        this.ctx.textAlign = "center";
+        this.ctx.fillText(st.label, sx + 31, sy + 16);
+      }
       this.ctx.textAlign = "left";
 
+      const invCloseBtn = { x: INV_UI_X + 798, y: INV_UI_Y + 10, w: 30, h: 30 };
+      const closeHov = this._isHovered(invCloseBtn.x, invCloseBtn.y, invCloseBtn.w, invCloseBtn.h);
+      if (closeHov) cursor = "pointer";
+      this._drawButton(invCloseBtn.x, invCloseBtn.y, invCloseBtn.w, invCloseBtn.h, "✕", COLOR_HP, closeHov, false, 14);
+
+      // Armor Slots + Stats Readout
       const armorSlots = ["helmet", "chest", "boots"];
       for (const aslot of armorSlots) {
         const arec = getArmorRect(aslot);
         const aItem = this.player.inv.armor[aslot];
-        this._drawRaritySlot(arec.x, arec.y, arec.w, arec.h, aItem ? { item: aItem, count: 1 } : null, false);
+        const aHov = this._isHovered(arec.x, arec.y, arec.w, arec.h);
+        if (aHov) cursor = "pointer";
+        this._drawRaritySlot(arec.x, arec.y, arec.w, arec.h, aItem ? { item: aItem, count: 1 } : null, false, "", aHov);
 
         if (!aItem) {
-          this.ctx.fillStyle = "#5a657d";
+          this.ctx.fillStyle = "#697791";
           this.ctx.font = "bold 9px system-ui, -apple-system, sans-serif";
           this.ctx.textAlign = "center";
           this.ctx.fillText(aslot.toUpperCase(), arec.x + arec.w / 2, arec.y + arec.h / 2 + 3);
@@ -4391,256 +6401,397 @@ class AstroStrataEngine {
         }
       }
 
+      // Compact Character Telemetry Box between Armor and Inventory Grid
+      this._drawGlassPanel(INV_UI_X + 72, INV_UI_Y + 72, 74, 156, "#3a4864", 6, 0, false);
+      const selWep = this.player.inv.getSelected();
+      const wepDmg = (selWep && ITEM_DEFINITIONS[selWep.item]?.dmg) ? ITEM_DEFINITIONS[selWep.item].dmg : 0;
+      const statRows = [
+        ["LVL", `${this.player.level}`, COLOR_GOLD],
+        ["ATK", `${Math.floor(this.player.base_damage + wepDmg)}`, COLOR_WHITE],
+        ["DEF", `+${totalDef}`, COLOR_CYAN],
+        ["MINE", `${this.player.mine_mult.toFixed(1)}x`, COLOR_EXP]
+      ];
+      let sy = INV_UI_Y + 92;
+      for (const [k, v, c] of statRows) {
+        this.ctx.fillStyle = "#8a99b5";
+        this.ctx.font = "bold 9px system-ui, -apple-system, sans-serif";
+        this.ctx.fillText(k, INV_UI_X + 80, sy);
+        this.ctx.fillStyle = c;
+        this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+        this.ctx.fillText(v, INV_UI_X + 80, sy + 14);
+        sy += 36;
+      }
+
+      // 30 Inventory Slots
+      let hoveredSlotIdx = null;
       for (let i = 0; i < 30; i++) {
         const srec = getSlotRect(i);
         const isSelected = (this.selectedInvSlot === i);
         const slot = this.player.inv.slots[i];
         const hk = (i < 10) ? `${(i + 1) % 10}` : "";
-        this._drawRaritySlot(srec.x, srec.y, srec.w, srec.h, slot, isSelected, hk);
+        const isHov = this._isHovered(srec.x, srec.y, srec.w, srec.h);
+        if (isHov) {
+          hoveredSlotIdx = i;
+          if (slot || this.selectedInvSlot !== null) cursor = "pointer";
+        }
+        this._drawRaritySlot(srec.x, srec.y, srec.w, srec.h, slot, isSelected, hk, isHov);
       }
 
+      // Right Item Inspector Card
       const cardX = INV_UI_X + 648;
-      const cardY = INV_UI_Y + 75;
-      const cardW = 108;
-      const cardH = 142;
+      const cardY = INV_UI_Y + 60;
+      const cardW = 172;
+      const cardH = 170;
 
-      const inspectedSlot = (this.selectedInvSlot !== null) ? this.player.inv.slots[this.selectedInvSlot] : null;
+      const inspectedIdx = (this.selectedInvSlot !== null) ? this.selectedInvSlot : hoveredSlotIdx;
+      const inspectedSlot = (inspectedIdx !== null) ? this.player.inv.slots[inspectedIdx] : null;
       const cardRarity = this._getItemRarity(inspectedSlot ? inspectedSlot.item : null);
-      this._drawGlassPanel(cardX, cardY, cardW, cardH, inspectedSlot ? cardRarity.border : "#344056", 8);
+      this._drawGlassPanel(cardX, cardY, cardW, cardH, inspectedSlot ? cardRarity.border : "#344056", 8, 0, false);
 
       if (inspectedSlot) {
         const activeItem = inspectedSlot.item;
         const idata = ITEM_DEFINITIONS[activeItem] || {};
         const bdata = BLOCK_DATA[activeItem] || {};
 
-        this.drawItemIcon(this.ctx, activeItem, cardX + cardW / 2 - 16, cardY + 8, 32, 32);
+        this.drawItemIcon(this.ctx, activeItem, cardX + 12, cardY + 12, 32, 32);
 
-        const displayName = bdata.name || String(activeItem);
+        const rawName = bdata.name || String(activeItem);
+        const nameLines = this._wrapText(rawName, 110, "bold 11px system-ui, -apple-system, sans-serif").slice(0, 2);
         this.ctx.fillStyle = cardRarity.border === "#52607a" ? COLOR_GOLD : cardRarity.border;
-        this.ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
-        this.ctx.textAlign = "center";
-        this.ctx.fillText(displayName.length > 14 ? displayName.substring(0, 13) + "…" : displayName, cardX + cardW / 2, cardY + 52);
+        this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+        this.ctx.fillText(nameLines[0] || rawName, cardX + 52, cardY + (nameLines.length > 1 ? 20 : 24));
+        if (nameLines.length > 1) {
+          this.ctx.fillText(nameLines[1], cardX + 52, cardY + 33);
+        }
 
         this.ctx.fillStyle = COLOR_CYAN;
         this.ctx.font = "bold 9px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(`${cardRarity.label} ${idata.type ? idata.type.toUpperCase() : "BLOCK"}`, cardX + cardW / 2, cardY + 65);
+        this.ctx.fillText(`${cardRarity.label} ${idata.type ? idata.type.toUpperCase() : "BLOCK"}`, cardX + 52, cardY + (nameLines.length > 1 ? 47 : 38));
 
         this.ctx.fillStyle = COLOR_WHITE;
-        this.ctx.font = "10px system-ui, -apple-system, sans-serif";
-        let statStr = "";
-        if (idata.dmg) statStr = `DMG: ${idata.dmg}`;
-        else if (idata.defense) statStr = `DEF: +${idata.defense}`;
-        else if (idata.mult) statStr = `${idata.mult}x SPD`;
-        else if (idata.heal) statStr = `+${idata.heal} HP`;
-        else if (idata.buff === "speed") statStr = "+50% SPD (30s)";
-        else if (bdata.mohs) statStr = `Mohs: ${bdata.mohs}`;
-        this.ctx.fillText(statStr, cardX + cardW / 2, cardY + 80);
+        this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+        let statStr = `Count: x${inspectedSlot.count}`;
+        if (idata.dmg) statStr = `DMG: ${idata.dmg}${idata.aoe ? " · 3x3 AOE" : ""}`;
+        else if (idata.defense) statStr = `DEF: +${idata.defense} (${idata.slot})`;
+        else if (idata.mult) statStr = `Speed: ${idata.mult}x (T${idata.tier || 0})`;
+        else if (idata.heal) statStr = `Restore: +${idata.heal} HP`;
+        else if (idata.buff === "speed") statStr = "+50% Speed (30s)";
+        else if (bdata.mohs) statStr = `Mohs ${bdata.mohs} · x${inspectedSlot.count}`;
+        this.ctx.fillText(statStr, cardX + 12, cardY + 62);
 
-        if (idata.aoe) {
-          this.ctx.fillStyle = COLOR_EXP;
-          this.ctx.font = "bold 9px system-ui, sans-serif";
-          this.ctx.fillText("3x3 AOE BLAST", cardX + cardW / 2, cardY + 94);
-        } else if (idata.veinMiner) {
-          this.ctx.fillStyle = COLOR_EXP;
-          this.ctx.font = "bold 9px system-ui, sans-serif";
-          this.ctx.fillText("VEIN HARVESTER", cardX + cardW / 2, cardY + 94);
+        const descText = bdata.desc || idata.desc || (idata.veinMiner ? "Mines connected veins." : "Expedition gear & materials.");
+        const descLines = this._wrapText(descText, cardW - 24, "11px system-ui, -apple-system, sans-serif");
+        this.ctx.fillStyle = "#aebbd1";
+        this.ctx.font = "11px system-ui, -apple-system, sans-serif";
+        let dy = cardY + 84;
+        for (const dl of descLines.slice(0, 3)) {
+          this.ctx.fillText(dl, cardX + 12, dy);
+          dy += 15;
         }
 
-        if (idata.type === "consumable" || idata.type === "armor") {
-          const btnLabel = (idata.type === "consumable") ? "USE" : "EQUIP";
-          this._drawGlassPanel(cardX + 6, cardY + 111, cardW - 12, 24, COLOR_EXP, 4);
-          this.ctx.fillStyle = COLOR_EXP;
-          this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
-          this.ctx.fillText(btnLabel, cardX + cardW / 2, cardY + 127);
+        const isSelActive = (this.selectedInvSlot !== null && this.player.inv.slots[this.selectedInvSlot]);
+        if (isSelActive && (idata.type === "consumable" || idata.type === "armor")) {
+          const btnLabel = (idata.type === "consumable") ? "USE ITEM" : "EQUIP GEAR";
+          const actBtn = { x: cardX + 12, y: cardY + 138, w: cardW - 24, h: 24 };
+          const actHov = this._isHovered(actBtn.x, actBtn.y, actBtn.w, actBtn.h);
+          if (actHov) cursor = "pointer";
+          this._drawButton(actBtn.x, actBtn.y, actBtn.w, actBtn.h, btnLabel, COLOR_EXP, actHov, false, 11);
         } else {
           this.ctx.fillStyle = "#7a869e";
-          this.ctx.font = "9px system-ui, -apple-system, sans-serif";
-          this.ctx.fillText("Tap slot to swap", cardX + cardW / 2, cardY + 126);
+          this.ctx.font = "10px system-ui, -apple-system, sans-serif";
+          this.ctx.fillText("Click to move · R-Click quick-use", cardX + 12, cardY + 154);
         }
-        this.ctx.textAlign = "left";
       } else {
-        this.ctx.fillStyle = "#525e75";
+        this.ctx.fillStyle = "#5c6982";
         this.ctx.font = "11px system-ui, -apple-system, sans-serif";
         this.ctx.textAlign = "center";
-        this.ctx.fillText("Tap any slot", cardX + cardW / 2, cardY + 65);
-        this.ctx.fillText("to inspect", cardX + cardW / 2, cardY + 82);
+        this.ctx.fillText("Click or hover a slot", cardX + cardW / 2, cardY + 76);
+        this.ctx.fillText("to inspect properties", cardX + cardW / 2, cardY + 94);
         this.ctx.textAlign = "left";
       }
 
-      this._drawGlassPanel(INV_UI_X + 24, INV_UI_Y + 225, 140, 26, this.searchActive ? COLOR_CYAN : "#404c64", 4);
-      this.ctx.fillStyle = this.searchQuery ? COLOR_WHITE : "#7c8599";
+      // Search & Filter Bar
+      const searchRect = { x: INV_UI_X + 20, y: INV_UI_Y + 238, w: 146, h: 26 };
+      if (this._isHovered(searchRect.x, searchRect.y, searchRect.w, searchRect.h)) cursor = "text";
+      this._drawGlassPanel(searchRect.x, searchRect.y, searchRect.w, searchRect.h, this.searchActive ? COLOR_CYAN : "#404c64", 4, 0, false);
+      const sBlink = this.searchActive && (Math.floor(this.uiTick / 25) % 2 === 0);
+      this.ctx.fillStyle = (this.searchQuery || this.searchActive) ? COLOR_WHITE : "#7c8599";
       this.ctx.font = "12px system-ui, -apple-system, sans-serif";
-      this.ctx.fillText(this.searchQuery || "Search...", INV_UI_X + 32, INV_UI_Y + 242);
+      this.ctx.fillText((this.searchQuery || (this.searchActive ? "" : "Search...")) + (sBlink ? "|" : ""), searchRect.x + 8, searchRect.y + 17);
 
-      const categories = ["ALL", "TOOLS", "WEAPONS", "ARMOR", "ROCKETS", "BLOCKS"];
-      let catX = INV_UI_X + 172;
-      for (const cat of categories) {
-        const isSel = (this.craftCategory === cat);
-        this._drawGlassPanel(catX, INV_UI_Y + 225, 54, 26, isSel ? COLOR_GOLD : "#3b465e", 4);
-        this.ctx.fillStyle = isSel ? COLOR_GOLD : COLOR_WHITE;
-        this.ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
-        this.ctx.textAlign = "center";
-        this.ctx.fillText(cat, catX + 27, INV_UI_Y + 242);
-        catX += 58;
+      const catDefs = [
+        { id: "ALL", w: 40 },
+        { id: "TOOLS", w: 54 },
+        { id: "WEAPONS", w: 68 },
+        { id: "ARMOR", w: 54 },
+        { id: "TECH", w: 46 },
+        { id: "ROCKETS", w: 66 },
+        { id: "BLOCKS", w: 58 }
+      ];
+      let catX = INV_UI_X + 174;
+      for (const c of catDefs) {
+        const isSel = (this.craftCategory === c.id);
+        const cHov = this._isHovered(catX, INV_UI_Y + 238, c.w, 26);
+        if (cHov) cursor = "pointer";
+        this._drawButton(catX, INV_UI_Y + 238, c.w, 26, c.id, isSel ? COLOR_GOLD : "#6e7c96", cHov, false, 10);
+        catX += c.w + 4;
       }
-      this.ctx.textAlign = "left";
+
+      const readyRect = { x: INV_UI_X + 592, y: INV_UI_Y + 238, w: 66, h: 26 };
+      const readyHov = this._isHovered(readyRect.x, readyRect.y, readyRect.w, readyRect.h);
+      if (readyHov) cursor = "pointer";
+      this._drawButton(
+        readyRect.x,
+        readyRect.y,
+        readyRect.w,
+        readyRect.h,
+        "READY",
+        this.craftOnlyAvailable ? COLOR_EXP : "#6e7c96",
+        readyHov,
+        false,
+        10
+      );
 
       const displayedRecipes = this.getFilteredRecipes();
-      const maxScroll = Math.max(0, displayedRecipes.length - 9);
+      const maxScroll = Math.max(0, displayedRecipes.length - 8);
+      if (this.recipeScrollOffset > maxScroll) this.recipeScrollOffset = maxScroll;
 
       this.ctx.fillStyle = COLOR_CYAN;
       this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
-      const startIdx = displayedRecipes.length > 0 ? this.recipeScrollOffset + 1 : 0;
-      const endIdx = Math.min(displayedRecipes.length, this.recipeScrollOffset + 9);
-      this.ctx.fillText(`${startIdx}-${endIdx} / ${displayedRecipes.length}`, INV_UI_X + 530, INV_UI_Y + 242);
-
-      this._drawGlassPanel(INV_UI_X + 680, INV_UI_Y + 225, 28, 26, (this.recipeScrollOffset > 0) ? COLOR_GOLD : "#323a4c", 4);
-      this.ctx.fillStyle = (this.recipeScrollOffset > 0) ? COLOR_WHITE : "#555d70";
-      this.ctx.font = "bold 12px system-ui, sans-serif";
       this.ctx.textAlign = "center";
-      this.ctx.fillText("▲", INV_UI_X + 694, INV_UI_Y + 242);
+      const startIdx = displayedRecipes.length > 0 ? this.recipeScrollOffset + 1 : 0;
+      const endIdx = Math.min(displayedRecipes.length, this.recipeScrollOffset + 8);
+      this.ctx.fillText(`${startIdx}-${endIdx} / ${displayedRecipes.length}`, INV_UI_X + 706, INV_UI_Y + 255);
 
-      this._drawGlassPanel(INV_UI_X + 714, INV_UI_Y + 225, 28, 26, (this.recipeScrollOffset < maxScroll) ? COLOR_GOLD : "#323a4c", 4);
-      this.ctx.fillStyle = (this.recipeScrollOffset < maxScroll) ? COLOR_WHITE : "#555d70";
-      this.ctx.fillText("▼", INV_UI_X + 728, INV_UI_Y + 242);
+      const upBtn = { x: INV_UI_X + 756, y: INV_UI_Y + 238, w: 28, h: 26 };
+      const dnBtn = { x: INV_UI_X + 790, y: INV_UI_Y + 238, w: 28, h: 26 };
+      const upHov = this.recipeScrollOffset > 0 && this._isHovered(upBtn.x, upBtn.y, upBtn.w, upBtn.h);
+      const dnHov = this.recipeScrollOffset < maxScroll && this._isHovered(dnBtn.x, dnBtn.y, dnBtn.w, dnBtn.h);
+      if (upHov || dnHov) cursor = "pointer";
+      this._drawButton(upBtn.x, upBtn.y, upBtn.w, upBtn.h, "▲", COLOR_GOLD, upHov, this.recipeScrollOffset <= 0, 11);
+      this._drawButton(dnBtn.x, dnBtn.y, dnBtn.w, dnBtn.h, "▼", COLOR_GOLD, dnHov, this.recipeScrollOffset >= maxScroll, 11);
       this.ctx.textAlign = "left";
 
-      const visibleSlice = displayedRecipes.slice(this.recipeScrollOffset, this.recipeScrollOffset + 9);
+      // Recipe List Rows (8 visible rows)
+      const stationTags = {
+        hand: "HAND",
+        workbench: "BENCH",
+        furnace: "FORGE",
+        assembler: "ASSEM",
+        launchpad: "PAD",
+        particle_collider: "COLLID"
+      };
+      const visibleSlice = displayedRecipes.slice(this.recipeScrollOffset, this.recipeScrollOffset + 8);
+
+      if (visibleSlice.length === 0) {
+        this._drawGlassPanel(INV_UI_X + 20, INV_UI_Y + 272, 800, 120, "#2f3b52", 8, 0, false);
+        this.ctx.fillStyle = "#8a99b5";
+        this.ctx.font = "13px system-ui, -apple-system, sans-serif";
+        this.ctx.textAlign = "center";
+        this.ctx.fillText("No matching recipes found. Clear filters or toggle READY off to view locked recipes.", INV_UI_X + 420, INV_UI_Y + 336);
+        this.ctx.textAlign = "left";
+      }
+
       for (let idx = 0; idx < visibleSlice.length; idx++) {
         const rec = visibleSlice[idx];
-        const recY = INV_UI_Y + 260 + idx * 29;
+        const recY = INV_UI_Y + 272 + idx * 34;
 
         const reqStation = rec.station || "hand";
-        const stationOk = this.checkStationOk(reqStation);
-
-        let canCraft = stationOk && this.player.inv.canAddItem(rec.result);
+        const stTag = stationTags[reqStation] || reqStation.toUpperCase();
+        const canCraft = this.isRecipeCraftable(rec);
         const reqTexts = [];
         for (const [rk, ramt] of Object.entries(rec.req)) {
           const have = this.player.inv.countItem(rk);
-          if (have < ramt) canCraft = false;
           const rName = BLOCK_DATA[rk]?.name || rk;
-          reqTexts.push(`${rName}: ${have}/${ramt}`);
+          reqTexts.push(`${rName} ${have}/${ramt}`);
         }
 
         const resRarity = this._getItemRarity(rec.result);
         this._drawGlassPanel(
-          INV_UI_X + 24,
+          INV_UI_X + 20,
           recY,
-          720,
-          26,
-          canCraft ? resRarity.border : "#283040",
-          4
+          800,
+          30,
+          canCraft ? resRarity.border : "#2a3346",
+          4,
+          0,
+          false
         );
 
-        this.drawItemIcon(this.ctx, rec.result, INV_UI_X + 30, recY + 3, 20, 20);
+        this.drawItemIcon(this.ctx, rec.result, INV_UI_X + 26, recY + 5, 20, 20);
 
         const rName = BLOCK_DATA[rec.result]?.name || String(rec.result);
-        this.ctx.fillStyle = canCraft ? COLOR_GOLD : "#7d879c";
+        const qtyStr = rec.count > 1 ? ` x${rec.count}` : "";
+        let recTitle = `[${stTag}] ${rName}${qtyStr}`;
         this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(`[${reqStation.toUpperCase()}] ${rName} x${rec.count}`, INV_UI_X + 56, recY + 17);
+        while (recTitle.length > 6 && this.ctx.measureText(recTitle).width > 268) {
+          recTitle = recTitle.slice(0, -1);
+        }
+        if (recTitle.length < (`[${stTag}] ${rName}${qtyStr}`).length) recTitle = recTitle.slice(0, -1) + "…";
+        this.ctx.fillStyle = canCraft ? COLOR_GOLD : "#8c96ab";
+        this.ctx.fillText(recTitle, INV_UI_X + 52, recY + 19);
 
-        this.ctx.fillStyle = canCraft ? COLOR_EXP : "#8890a0";
+        let reqJoined = reqTexts.join(" · ");
         this.ctx.font = "11px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(reqTexts.join("   "), INV_UI_X + 300, recY + 17);
+        while (reqJoined.length > 6 && this.ctx.measureText(reqJoined).width > 398) {
+          reqJoined = reqJoined.slice(0, -1);
+        }
+        if (reqJoined.length < reqTexts.join(" · ").length) reqJoined = reqJoined.slice(0, -1) + "…";
+        this.ctx.fillStyle = canCraft ? COLOR_EXP : "#7f889c";
+        this.ctx.fillText(reqJoined, INV_UI_X + 332, recY + 19);
 
-        const craftBtn = { x: INV_UI_X + 675, y: recY + 2, w: 65, h: 22 };
-        this._drawGlassPanel(craftBtn.x, craftBtn.y, craftBtn.w, craftBtn.h, canCraft ? COLOR_EXP : "#384050", 4);
-        this.ctx.fillStyle = canCraft ? COLOR_EXP : "#60687a";
-        this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+        const craftBtn = { x: INV_UI_X + 744, y: recY + 4, w: 68, h: 22 };
+        const craftHov = canCraft && this._isHovered(craftBtn.x, craftBtn.y, craftBtn.w, craftBtn.h);
+        if (craftHov) cursor = "pointer";
+        this._drawButton(craftBtn.x, craftBtn.y, craftBtn.w, craftBtn.h, "CRAFT", canCraft ? COLOR_EXP : "#485266", craftHov, !canCraft, 10);
+      }
+
+      if (this.craftToastTimer > 0 && this.craftToastText) {
+        this._drawGlassPanel(INV_UI_X + 240, INV_UI_Y - 34, 360, 28, COLOR_EXP, 6, 0, false);
+        this.ctx.fillStyle = COLOR_EXP;
+        this.ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
         this.ctx.textAlign = "center";
-        this.ctx.fillText("CRAFT", craftBtn.x + 32, craftBtn.y + 15);
+        this.ctx.fillText(`✓ ${this.craftToastText}`, INV_UI_X + 420, INV_UI_Y - 16);
         this.ctx.textAlign = "left";
       }
     }
 
     // 9. Interplanetary Star Map Modal
     if (this.state === "STAR_MAP") {
-      this._drawGlassPanel(INV_UI_X, INV_UI_Y, 820, 540, COLOR_CYAN, 14, 52);
+      this.ctx.fillStyle = "rgba(4, 7, 14, 0.72)";
+      this.ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+      this._drawGlassPanel(INV_UI_X, INV_UI_Y, INV_UI_W, INV_UI_H, COLOR_CYAN, 14, 50);
 
       this.ctx.fillStyle = COLOR_GOLD;
-      this.ctx.font = "bold 20px system-ui, -apple-system, sans-serif";
+      this.ctx.font = "bold 19px system-ui, -apple-system, sans-serif";
       this.ctx.textAlign = "left";
-      this.ctx.fillText("AEROSPACE NAVIGATION TELEMETRY (TIER 1 - 15)", INV_UI_X + 24, INV_UI_Y + 34);
+      this.ctx.fillText("AEROSPACE STAR MAP · TIERS 1–15", INV_UI_X + 24, INV_UI_Y + 33);
 
       const maxOffset = Math.max(0, PLANET_ORDER.length - 4);
-      this._drawGlassPanel(INV_UI_X + 685, INV_UI_Y + 14, 32, 28, COLOR_GOLD, 4);
-      this.ctx.fillStyle = COLOR_WHITE;
-      this.ctx.font = "bold 13px system-ui, sans-serif";
-      this.ctx.textAlign = "center";
-      this.ctx.fillText("▲", INV_UI_X + 701, INV_UI_Y + 33);
+      const upBtn = { x: INV_UI_X + 720, y: INV_UI_Y + 12, w: 32, h: 28 };
+      const dnBtn = { x: INV_UI_X + 758, y: INV_UI_Y + 12, w: 32, h: 28 };
+      const closeBtn = { x: INV_UI_X + 798, y: INV_UI_Y + 10, w: 30, h: 30 };
 
-      this._drawGlassPanel(INV_UI_X + 725, INV_UI_Y + 14, 32, 28, COLOR_GOLD, 4);
-      this.ctx.fillStyle = COLOR_WHITE;
-      this.ctx.fillText("▼", INV_UI_X + 741, INV_UI_Y + 33);
+      const upHov = this.planetScrollOffset > 0 && this._isHovered(upBtn.x, upBtn.y, upBtn.w, upBtn.h);
+      const dnHov = this.planetScrollOffset < maxOffset && this._isHovered(dnBtn.x, dnBtn.y, dnBtn.w, dnBtn.h);
+      const clHov = this._isHovered(closeBtn.x, closeBtn.y, closeBtn.w, closeBtn.h);
+      if (upHov || dnHov || clHov) cursor = "pointer";
 
-      this._drawGlassPanel(INV_UI_X + 770, INV_UI_Y + 12, 34, 32, COLOR_HP, 5);
-      this.ctx.fillStyle = COLOR_WHITE;
-      this.ctx.font = "bold 16px system-ui, sans-serif";
-      this.ctx.fillText("✕", INV_UI_X + 787, INV_UI_Y + 34);
-      this.ctx.textAlign = "left";
+      this._drawButton(upBtn.x, upBtn.y, upBtn.w, upBtn.h, "▲", COLOR_GOLD, upHov, this.planetScrollOffset <= 0, 12);
+      this._drawButton(dnBtn.x, dnBtn.y, dnBtn.w, dnBtn.h, "▼", COLOR_GOLD, dnHov, this.planetScrollOffset >= maxOffset, 12);
+      this._drawButton(closeBtn.x, closeBtn.y, closeBtn.w, closeBtn.h, "✕", COLOR_HP, clHov, false, 14);
 
       const visiblePlanets = PLANET_ORDER.slice(this.planetScrollOffset, this.planetScrollOffset + 4);
       for (let idx = 0; idx < visiblePlanets.length; idx++) {
         const pKey = visiblePlanets[idx];
         const pdata = PLANET_DATA[pKey];
-        const cardY = INV_UI_Y + 70 + idx * 105;
+        const cardY = INV_UI_Y + 68 + idx * 116;
         const isCurrent = (pKey === this.world.current_planet);
+        const hasRocket = !pdata.req_rocket || this.player.inv.countItem(pdata.req_rocket) > 0;
 
-        this._drawGlassPanel(INV_UI_X + 24, cardY, 760, 95, isCurrent ? COLOR_GOLD : COLOR_CYAN, 8);
+        this._drawGlassPanel(INV_UI_X + 22, cardY, 796, 104, isCurrent ? COLOR_GOLD : hasRocket ? COLOR_CYAN : "#3a465e", 8, 0, false);
 
-        this.ctx.fillStyle = BLOCK_DATA[pdata.surface_block]?.color || pdata.sky_color;
+        const pCol = BLOCK_DATA[pdata.surface_block]?.color || pdata.sky_color || COLOR_CYAN;
+        const orbCx = INV_UI_X + 66;
+        const orbCy = cardY + 52;
+        const grad = this.ctx.createRadialGradient(orbCx - 7, orbCy - 7, 4, orbCx, orbCy, 26);
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.28, pCol);
+        grad.addColorStop(1, "rgba(10, 15, 28, 0.95)");
+        this.ctx.fillStyle = grad;
         this.ctx.beginPath();
-        this.ctx.arc(INV_UI_X + 62, cardY + 48, 22, 0, Math.PI * 2);
+        this.ctx.arc(orbCx, orbCy, 24, 0, Math.PI * 2);
         this.ctx.fill();
-        this.ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+        this.ctx.strokeStyle = isCurrent ? COLOR_GOLD : "rgba(255, 255, 255, 0.35)";
         this.ctx.lineWidth = 2;
         this.ctx.stroke();
 
+        if (pdata.ore_block) {
+          this.drawItemIcon(this.ctx, pdata.ore_block, INV_UI_X + 74, cardY + 60, 20, 20);
+        }
+
         this.ctx.fillStyle = isCurrent ? COLOR_GOLD : COLOR_WHITE;
         this.ctx.font = "bold 16px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(`${pdata.name}  ·  Tier ${pdata.tier}${isCurrent ? " [CURRENT SECTOR]" : ""}`, INV_UI_X + 100, cardY + 28);
+        this.ctx.fillText(`${pdata.name}  ·  Tier ${pdata.tier}${isCurrent ? "  [CURRENT SECTOR]" : ""}`, INV_UI_X + 108, cardY + 28);
 
         this.ctx.fillStyle = COLOR_CYAN;
         this.ctx.font = "12px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(`Gravity: ${pdata.gravity}g   |   Hazard: ${pdata.hazard}   |   Vessel: ${pdata.req_rocket || "Standard"}`, INV_UI_X + 100, cardY + 50);
+        this.ctx.fillText(`Gravity: ${pdata.gravity}g   |   Hazard: ${pdata.hazard}`, INV_UI_X + 108, cardY + 51);
 
-        this.ctx.fillStyle = "#a2aec4";
-        this.ctx.fillText(pdata.desc, INV_UI_X + 100, cardY + 72);
+        this.ctx.fillStyle = hasRocket ? COLOR_EXP : COLOR_HP;
+        this.ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+        this.ctx.fillText(
+          `Vessel: ${pdata.req_rocket || "Standard Shuttle"}  (${hasRocket ? "READY" : "CRAFT REQUIRED"})`,
+          INV_UI_X + 108,
+          cardY + 70
+        );
 
-        this._drawGlassPanel(INV_UI_X + 650, cardY + 30, 110, 36, isCurrent ? "#465268" : COLOR_GOLD, 6);
-        this.ctx.fillStyle = isCurrent ? "#7d8aa3" : COLOR_GOLD;
-        this.ctx.textAlign = "center";
-        this.ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(isCurrent ? "ORBITING" : "LAUNCH", INV_UI_X + 705, cardY + 53);
-        this.ctx.textAlign = "left";
+        this.ctx.fillStyle = "#a7b4cc";
+        this.ctx.font = "12px system-ui, -apple-system, sans-serif";
+        this.ctx.fillText(pdata.desc, INV_UI_X + 108, cardY + 90);
+
+        const lBtn = { x: INV_UI_X + 678, y: cardY + 34, w: 120, h: 36 };
+        const canLaunch = !isCurrent && hasRocket;
+        const lHov = canLaunch && this._isHovered(lBtn.x, lBtn.y, lBtn.w, lBtn.h);
+        if (lHov) cursor = "pointer";
+        const lLabel = isCurrent ? "ORBITING" : hasRocket ? "LAUNCH" : "LOCKED";
+        const lCol = isCurrent ? "#62718a" : hasRocket ? COLOR_GOLD : COLOR_HP;
+        this._drawButton(lBtn.x, lBtn.y, lBtn.w, lBtn.h, lLabel, lCol, lHov, !canLaunch, 13);
       }
+
+      this.ctx.fillStyle = "#8a99b5";
+      this.ctx.font = "12px system-ui, -apple-system, sans-serif";
+      this.ctx.textAlign = "center";
+      this.ctx.fillText(
+        `Showing tiers ${this.planetScrollOffset + 1}–${Math.min(PLANET_ORDER.length, this.planetScrollOffset + 4)} of ${PLANET_ORDER.length} · Use ▲/▼ or ↑/↓ to browse`,
+        INV_UI_X + INV_UI_W / 2,
+        INV_UI_Y + INV_UI_H - 16
+      );
+      this.ctx.textAlign = "left";
     }
 
     // 10. Pause Overlay Modal
     if (this.state === "PAUSE") {
-      this.ctx.fillStyle = "rgba(6, 8, 14, 0.82)";
+      this.ctx.fillStyle = "rgba(6, 8, 14, 0.80)";
       this.ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
 
-      this._drawGlassPanel(SCREEN_WIDTH / 2 - 210, 180, 420, 300, COLOR_GOLD, 14, 54);
+      this._drawGlassPanel(SCREEN_WIDTH / 2 - 220, 135, 440, 410, COLOR_GOLD, 14, 54);
 
       this.ctx.fillStyle = COLOR_GOLD;
       this.ctx.font = "bold 24px system-ui, -apple-system, sans-serif";
       this.ctx.textAlign = "center";
-      this.ctx.fillText("EXPEDITION PAUSED", SCREEN_WIDTH / 2, 216);
+      this.ctx.fillText("EXPEDITION PAUSED", SCREEN_WIDTH / 2, 169);
+
+      this.ctx.fillStyle = COLOR_CYAN;
+      this.ctx.font = "12px system-ui, -apple-system, sans-serif";
+      this.ctx.fillText(`${this.world.current_planet} · Level ${this.player.level} ${this.player.pClass}`, SCREEN_WIDTH / 2, 200);
 
       const pauseOpts = [
-        { label: "RESUME SECTOR", y: 300, color: COLOR_CYAN },
-        { label: "SAVE SECTOR PROGRESS", y: 354, color: COLOR_GOLD },
-        { label: "QUIT TO SECTOR ARCHIVE", y: 408, color: COLOR_HP }
+        { label: "RESUME SECTOR", y: 215, color: COLOR_CYAN },
+        { label: "SAVE SECTOR PROGRESS", y: 269, color: COLOR_GOLD },
+        { label: `AUDIO: ${this.sound.muted ? "MUTED" : "ON"}`, y: 323, color: this.sound.muted ? COLOR_HP : COLOR_EXP },
+        { label: "CONTROLS & GUIDE", y: 377, color: COLOR_CYAN },
+        { label: "SAVE & QUIT TO SECTORS", y: 431, color: COLOR_HP }
       ];
 
+      const bx = SCREEN_WIDTH / 2 - 165;
       for (const opt of pauseOpts) {
-        this._drawGlassPanel(SCREEN_WIDTH / 2 - 160, opt.y, 320, 42, opt.color, 6);
-        this.ctx.fillStyle = COLOR_WHITE;
-        this.ctx.font = "bold 14px system-ui, -apple-system, sans-serif";
-        this.ctx.fillText(opt.label, SCREEN_WIDTH / 2, opt.y + 26);
+        const hov = this._isHovered(bx, opt.y, 330, 42);
+        if (hov) cursor = "pointer";
+        this._drawButton(bx, opt.y, 330, 42, opt.label, opt.color, hov, false, 13);
       }
+      this.ctx.textAlign = "left";
     }
+
+    // 11. Controls Modal (opened during gameplay / pause)
+    if (this.state === "CONTROLS") {
+      this.ctx.fillStyle = "rgba(6, 8, 14, 0.78)";
+      this.ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+      if (this._drawControlsModal()) cursor = "pointer";
+    }
+
+    this.canvas.style.cursor = cursor;
   }
 
   // ===========================================================================
@@ -4648,8 +6799,22 @@ class AstroStrataEngine {
   // ===========================================================================
 
   run() {
-    const loop = () => {
-      this.update();
+    const FIXED_DT = 1000 / 60;
+    let lastTime = performance.now();
+    let accumulator = 0;
+
+    const loop = (now) => {
+      const dt = Math.min(100, Math.max(0, now - lastTime));
+      lastTime = now;
+      accumulator += dt;
+
+      let steps = 0;
+      while (accumulator >= FIXED_DT && steps < 4) {
+        this.update();
+        accumulator -= FIXED_DT;
+        steps++;
+      }
+
       this.draw();
       requestAnimationFrame(loop);
     };
@@ -4666,12 +6831,18 @@ function startAstroStrataApp() {
   const startBtn = document.getElementById("start-btn");
 
   let gameInstance = null;
+  let dismissed = false;
 
   const dismissAndPlay = (e) => {
+    if (dismissed) return;
+    dismissed = true;
+
     if (e) {
       e.stopPropagation();
       if (e.cancelable) e.preventDefault();
     }
+
+    window.removeEventListener("keydown", onSplashKey);
 
     // Initialize or resume the procedural Web Audio synthesizer on user gesture
     try {
@@ -4697,6 +6868,12 @@ function startAstroStrataApp() {
     }
   };
 
+  const onSplashKey = (e) => {
+    if (e.code === "Enter" || e.code === "Space") {
+      dismissAndPlay(e);
+    }
+  };
+
   if (startBtn) {
     startBtn.addEventListener("click", dismissAndPlay);
     startBtn.addEventListener("touchend", dismissAndPlay, { passive: false });
@@ -4705,11 +6882,12 @@ function startAstroStrataApp() {
     overlay.addEventListener("click", dismissAndPlay);
     overlay.addEventListener("touchend", dismissAndPlay, { passive: false });
   }
+  window.addEventListener("keydown", onSplashKey);
 
   // Handle dynamic screen resizing and Retina pixel ratio updates
   window.addEventListener("resize", () => {
     if (gameInstance && gameInstance.canvas) {
-      gameInstance.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      gameInstance.dpr = Math.min(window.devicePixelRatio || 1, 2);
       gameInstance.canvas.width = Math.floor(SCREEN_WIDTH * gameInstance.dpr);
       gameInstance.canvas.height = Math.floor(SCREEN_HEIGHT * gameInstance.dpr);
       gameInstance.draw();
